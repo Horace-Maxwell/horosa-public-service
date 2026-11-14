@@ -1,0 +1,29 @@
+# Outside-in uptime check for https://mcp.horosa.org (the published ChatGPT plugin's MCP server).
+# A failed run means the service is down or degraded; GitHub emails whoever last edited this schedule.
+# Note: GitHub disables scheduled workflows in a public repository after 60 days without repository
+# activity; re-enable it from the Actions tab if that happens.
+name: uptime
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/check_live.py
+          sparse-checkout-cone-mode: false
+      - name: Check mcp.horosa.org
+        run: python3 -I scripts/check_live.py https://mcp.horosa.org --attempts 3 --wait 60

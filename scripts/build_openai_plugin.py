@@ -56,9 +56,16 @@ def verify(source: Path, *, allow_draft_cases: bool = False) -> dict:
         raise PluginError("plugin.json still contains placeholders: " + ", ".join(sorted(set(PLACEHOLDER.findall(raw)))))
     if SECRET.search(raw):
         raise PluginError("plugin.json contains something that looks like a secret")
+    # plugin.json carries the portal submission version; the project version is the deployed server's.
+    # Server-only releases (e.g. 0.1.7, a dependency pin) ship without a new portal version, so the two
+    # may differ — but a package must never describe a server newer than this source tree. On the next
+    # submission, bump plugin.json past the last submitted version (see docs/MIGRATION.md).
     version = tomllib.loads((PROJECT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
-    if plugin.get("version") != version:
-        raise PluginError(f"plugin.json version {plugin.get('version')!r} differs from the project version {version!r}")
+    plugin_version = plugin.get("version")
+    if not isinstance(plugin_version, str) or not re.fullmatch(r"\d+\.\d+\.\d+", plugin_version):
+        raise PluginError(f"plugin.json version {plugin_version!r} is not MAJOR.MINOR.PATCH")
+    if tuple(map(int, plugin_version.split("."))) > tuple(map(int, version.split("."))):
+        raise PluginError(f"plugin.json version {plugin_version!r} is newer than the project version {version!r}")
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", plugin.get("name", "")):
         raise PluginError("name: lowercase letters, digits and hyphens, at most 64 characters")
     if not plugin.get("description"):

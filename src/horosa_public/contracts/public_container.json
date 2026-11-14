@@ -1,16 +1,16 @@
 {
   "schema": 2,
   "platform": "linux/amd64",
-  "verified_on": "2026-11-06",
+  "verified_on": "2026-11-14",
   "python_image": "python:3.12.15-slim-bookworm@sha256:9901e0a8d75037d8242ed43155cbcb2d1f61be1356383d8054afb59fd50e39c4",
   "python_image_source": "https://github.com/docker-library/python/tree/2a3b794c223ab067d122719541cdd54a068732a5/3.12/slim-bookworm",
   "python_build_image": "python:3.12.15-bookworm@sha256:a594f7e9df8a4c431265125b5f5d90cd1b81c8a8797fefee69d5b3544be11111",
   "python_build_image_source": "https://github.com/docker-library/python/tree/2a3b794c223ab067d122719541cdd54a068732a5/3.12/bookworm",
   "seed": {
-    "version": "0.47.1",
-    "url": "https://github.com/Horace-Maxwell/horosa-skill/releases/download/v0.47.1/horosa-runtime-darwin-arm64-v0.47.1.tar.gz",
-    "sha256": "abb0003500f24e9dd6250622d2678f61f8e1e2046092e159baa468acb1e30102",
-    "size": 548827449
+    "version": "0.50.1",
+    "url": "https://github.com/Horace-Maxwell/horosa-skill/releases/download/v0.50.1/horosa-runtime-darwin-arm64-v0.50.1.tar.gz",
+    "sha256": "cd42c2eeea3703007b332d41d2334db68544e92d5f156e63e55bf9642c577e08",
+    "size": 551634188
   },
   "node": {
     "version": "22.23.2",
@@ -52,9 +52,9 @@
       "source": "https://pypi.org/pypi/wheel/0.45.1/json"
     }
   },
-  "chart_lock": "vendor/horosa-skill-v0.47.1/contracts/runtime_python_lock.json",
+  "chart_lock": "vendor/horosa-skill-v0.50.1/contracts/runtime_python_lock.json",
   "mcp_lock": "uv.lock",
-  "upstream_cache_audit_commit": "06f25f216c237bf539aaf8d8dde569364672b4d8",
+  "upstream_cache_audit_commit": "10fb75de980bb0a6e0d1f50c7ee93cc97a88d7de",
   "ports": {
     "chart": 8877,
     "java": 9977,
@@ -64,15 +64,15 @@
   "minimum_docker_free_bytes": 12884901888,
   "startup_timeout_seconds": 240,
   "cache_policy": "The Java fallback keeps volatile process memory; attempted file writes fail on the empty root-owned read-only cache directory. No request cache is retained across process restart.",
-  "verification_note": "Built from horosa-skill v0.47.1 (wheel + runtime seed) with mcp 2.3.0 as horosa-public 0.1.6 (image b3dde0befe3e), linux/amd64 under Colima vz+Rosetta on an Apple M5 Max host; cold start to /healthz 33 s; 24 tools all noauth/readOnly. Tool and field descriptions rewritten to match the schema and behaviour after the portal scan; each stated behaviour exercised: horary without a location refuses, qimen falls back to clock time, tarot works from time or seed, xiaoliuren from numbers or time, ephemeris over 31 days and zhanCategory rejected. Exported image reloaded with the same id. Evidence: notes-local/build/acceptance-20261107T011937Z. Not a native x86_64 host measurement.",
+  "verification_note": "Built from horosa-skill v0.50.1 (wheel + runtime seed) with mcp 2.3.0 as horosa-public 0.1.7 (image 78d8f67bcc33), linux/amd64 under Colima vz+Rosetta on an Apple M5 Max host; cold start to /healthz 65 s; 24 tools all noauth/readOnly. tools/list is byte-identical to 0.1.6, so this is a server-only release (no new portal version). Result changes versus 0.1.6 match the skill changelog: decimal latitude 31.23 now renders 31n13 (was 31n14) with the lots moving by 1 arcminute; huangli drops the placeholder 'not returned' section; technique-card setting order. A local run of 180 mixed concurrent calls kept memory at 1.11 GiB and pids at 130. Evidence: notes-local/build/acceptance-20261114T180509Z. Not a native x86_64 host measurement.",
   "skill": {
-    "version": "0.47.1",
+    "version": "0.50.1",
     "wheel": {
-      "url": "https://github.com/Horace-Maxwell/horosa-skill/releases/download/v0.47.1/horosa_skill-0.47.1-py3-none-any.whl",
-      "sha256": "4499ec6d265d8d5668ecf67af0fca41e0561b683e3bee3c824d437671e6b2c75",
-      "size": 2247591
+      "url": "https://github.com/Horace-Maxwell/horosa-skill/releases/download/v0.50.1/horosa_skill-0.50.1-py3-none-any.whl",
+      "sha256": "ec67748a6fe95b3df5bcf69e97f91e9e1cea2102946fbdf5f98271236607931d",
+      "size": 4810094
     },
-    "vendor_dir": "vendor/horosa-skill-v0.47.1"
+    "vendor_dir": "vendor/horosa-skill-v0.50.1"
   },
   "ephemeris_path": "Horosa-Web/flatlib-ctrad2/flatlib/resources/swefiles",
   "core_js": "seed (runtime-payload/horosa-core-js with its node_modules; no npm at build time)",

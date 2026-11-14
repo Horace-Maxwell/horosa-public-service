@@ -10,7 +10,7 @@ from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parents[1]
 FILES = {".gitignore", ".python-version", "LICENSE", "pyproject.toml", "uv.lock", "docs/PUBLIC_CONTAINER.md"}
-FOLDERS = ("deploy/", "plugins/", "scripts/", "site/", "src/", "tests/", "vendor/")
+FOLDERS = (".github/", "deploy/", "plugins/", "scripts/", "site/", "src/", "tests/", "vendor/")
 RENAMED = {"docs/PUBLIC_README.md": "README.md"}
 # These two carry the markers below on purpose, so the scan skips them.
 SCAN_EXEMPT = {"scripts/export_public_source.py", "tests/test_public_export.py"}

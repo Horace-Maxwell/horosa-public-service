@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# 下载 Horosa Skill v0.47.1 的发布文件（插件项目的固定依赖），并按发布页的 SHA256SUMS.txt 逐个核对。
-# 用法：bash fetch_skill_release.sh [保存目录]   默认 ~/horosa-release/v0.47.1，约 550 MB；可重复运行，已下好的不重下。
+# 下载 Horosa Skill v0.50.1 的发布文件（插件项目的固定依赖），并按发布页的 SHA256SUMS.txt 逐个核对。
+# 用法：bash fetch_skill_release.sh [保存目录]   默认 ~/horosa-release/v0.50.1，约 550 MB；可重复运行，已下好的不重下。
 set -euo pipefail
 
-VER="0.47.1"
+VER="0.50.1"
 TAG="v${VER}"
 DEST="${1:-${HOME}/horosa-release/${TAG}}"
 BASE="https://github.com/Horace-Maxwell/horosa-skill/releases/download/${TAG}"

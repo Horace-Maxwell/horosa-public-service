@@ -10,12 +10,12 @@ Codex 阶段的验收记录（基于 skill 分支与 v0.40.0 种子）保留在 
 
 | 输入 | 来源 | 固定方式 |
 | --- | --- | --- |
-| Horosa Skill 运行时种子 | GitHub Release v0.47.1 `horosa-runtime-darwin-arm64-v0.47.1.tar.gz` | 契约 `seed.sha256` / `size`，与发布页 `SHA256SUMS.txt` 一致 |
-| Horosa Skill 本体 | GitHub Release v0.47.1 wheel | `uv.lock` 记录 sha256，`mcp-requirements.txt` 以 `--require-hashes` 安装 |
+| Horosa Skill 运行时种子 | GitHub Release v0.50.1 `horosa-runtime-darwin-arm64-v0.50.1.tar.gz` | 契约 `seed.sha256` / `size`，与发布页 `SHA256SUMS.txt` 一致 |
+| Horosa Skill 本体 | GitHub Release v0.50.1 wheel | `uv.lock` 记录 sha256，`mcp-requirements.txt` 以 `--require-hashes` 安装 |
 | 本包 `horosa-public` | `uv build --wheel` 产物，放进构建上下文 | 容器内 `--no-deps --no-index` 安装 |
 | Node 22、Temurin 17 JRE | 官方发行 | 契约 `node` / `java` 的 sha256 |
 | 需编译的两个 Python 包（pyswisseph、sxtwl） | PyPI sdist | 契约 `source_builds` 的 sha256；`--no-build-isolation --no-index` 构建 |
-| 其余排盘依赖 | 种子里的纯 Python 包逐字节复制；原生包按 `runtime_python_lock.json` 重拉 Linux wheel | 锁文件来自 tag v0.47.1（`vendor/horosa-skill-v0.47.1/`） |
+| 其余排盘依赖 | 种子里的纯 Python 包逐字节复制；原生包按 `runtime_python_lock.json` 重拉 Linux wheel | 锁文件来自 tag v0.50.1（`vendor/horosa-skill-v0.50.1/`） |
 | JS 引擎 | 种子自带的 `horosa-core-js`（含 `node_modules`，无原生模块） | 构建时不运行 npm、不联网拉 JS 包 |
 | 星历文件 | 种子自带 `Horosa-Web/flatlib-ctrad2/flatlib/resources/swefiles` | 排盘服务进程设 `SE_EPHE_PATH` 指向它（契约 `ephemeris_path`） |
 
@@ -32,7 +32,7 @@ set -e
 export DOCKER_CONTEXT=colima-horosa-plugin
 uv run python scripts/prepare_public_container.py --check-docker-space
 uv run python scripts/prepare_public_container.py \
-  --seed "$HOME/horosa-release/v0.47.1/horosa-runtime-darwin-arm64-v0.47.1.tar.gz" --force
+  --seed "$HOME/horosa-release/v0.50.1/horosa-runtime-darwin-arm64-v0.50.1.tar.gz" --force
 docker build --platform linux/amd64 -t horosa-public:local build/public-container
 ```
 
@@ -96,5 +96,6 @@ Supervisor 只有在排盘服务预热记录满足 `loaded > 0`、`failed = 0`�
 | 2026-11-06 | `horosa-public:0.1.4`（skill 0.47.1，mcp 2.3.0；`11ecfdce0c52`） | 同上 | `scripts/accept_container.sh` 全过：冷启动 24 s；24 工具；过滤改按行后返照、小限、太阳弧、比较盘恢复星盘段，全部工具输出无敏感词；导出后重新导入 id 不变 |
 | 2026-11-06 | `horosa-public:0.1.5`（skill 0.47.1，mcp 2.3.0；`a995cf6c83c7`） | 同上 | `scripts/accept_container.sh` 全过；服务器指令把寿命边界和只用工具结果移到前 512 字符；导出后重新导入 id 不变 |
 | 2026-11-07 | `horosa-public:0.1.6`（skill 0.47.1，mcp 2.3.0；`b3dde0befe3e`） | 同上 | `scripts/accept_container.sh` 全过：冷启动 33 s；工具和字段说明按门户扫描重写，移除 `zhanCategory`；描述写到的行为逐条实测；导出后重新导入 id 不变 |
+| 2026-11-14 | `horosa-public:0.1.7`（skill 0.50.1，mcp 2.3.0；`78d8f67bcc33`） | 同上 | `scripts/accept_container.sh` 全过：冷启动 65 s；24 工具全 `noauth` / 只读；六次调用结果同上；禁出键 0、`docker diff` 空；约 862 MiB / 138 PID。与 0.1.6 逐个调用比对：`tools/list` 逐字节相同（只改服务器，不出门户新版本）；结果差异都对得上 skill 更新日志：纬度 31.23 写 31n13（原 31n14），阿拉伯点随之差 1′；黄历去掉「年度吉日榜未返回」占位段；技法卡设置项顺序。本机 180 次混合并发调用后内存 1.11 GiB、130 PID，不增长。证据 `notes-local/build/acceptance-20261114T180509Z` |
 
 仿真下的数字不代表 Mac mini（M4）或原生 x86_64；换机器后按「验收清单」重跑。
