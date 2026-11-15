@@ -225,6 +225,30 @@ class PublicFastMCP(MCPServer):
             self._public_pool.close()
 
 
+# cgroup v2 first, then v1. Inside the container these name the container's own task (thread) count.
+PIDS_FILES = (("/sys/fs/cgroup/pids.current", "/sys/fs/cgroup/pids.max"),
+              ("/sys/fs/cgroup/pids/pids.current", "/sys/fs/cgroup/pids/pids.max"))
+PIDS_PRESSURE_RATIO = 0.9
+
+
+def process_headroom(files: tuple[tuple[str, str], ...] = PIDS_FILES) -> tuple[int, int] | None:
+    """(tasks in use, task limit) for this cgroup, or None when unlimited or unreadable.
+
+    The Java backend's fixed thread pools grow until they hit `--pids-limit`; past that, new Node
+    processes and Java request threads fail while /healthz itself keeps answering (2026-11-14).
+    """
+    for current_path, max_path in files:
+        try:
+            with open(current_path, encoding="ascii") as current_file, open(max_path, encoding="ascii") as max_file:
+                current, limit = current_file.read().strip(), max_file.read().strip()
+        except OSError:
+            continue
+        if limit == "max" or not current.isdigit() or not limit.isdigit() or int(limit) <= 0:
+            return None
+        return int(current), int(limit)
+    return None
+
+
 def _signature(schema: dict[str, Any]) -> Signature:
     return Signature(parameters=[Parameter(key, kind=Parameter.KEYWORD_ONLY, default=None,
                                          annotation=Annotated[Any, WithJsonSchema(value)])
@@ -314,6 +338,11 @@ def create_public_mcp_server(service: Any, config: PublicConfig) -> PublicFastMC
 
     @server.custom_route("/healthz", methods=["GET"])
     async def healthz(request: Request) -> Response:
+        headroom = process_headroom()
+        if headroom is not None and headroom[0] >= PIDS_PRESSURE_RATIO * headroom[1]:
+            # Fail the Docker healthcheck and outside monitors before the limit is actually hit.
+            return JSONResponse({"ok": False, "version": __version__, "reason": "process_limit_near"},
+                                status_code=503, headers={"Cache-Control": "no-store"})
         return JSONResponse({"ok": True, "version": __version__}, headers={"Cache-Control": "no-store"})
 
     @server.custom_route("/.well-known/openai-apps-challenge", methods=["GET"])

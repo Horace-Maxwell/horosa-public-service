@@ -36,7 +36,7 @@ docker run --detach --name "${NAME}" \
   --tmpfs /tmp:rw,nosuid,nodev,size=64m \
   --cap-drop ALL \
   --security-opt no-new-privileges \
-  --pids-limit 256 \
+  --pids-limit 1024 \
   --memory 3g \
   --publish "127.0.0.1:${PORT}:8765" \
   "${ENV_ARGS[@]}" \

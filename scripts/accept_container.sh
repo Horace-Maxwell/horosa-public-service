@@ -15,7 +15,7 @@ mkdir -p "${OUT}"
 docker rm -f "${NAME}" >/dev/null 2>&1 || true
 START="$(date +%s)"
 docker run --detach --name "${NAME}" --platform linux/amd64 --read-only --tmpfs /tmp:rw,nosuid,nodev,size=64m \
-  --cap-drop ALL --security-opt no-new-privileges --pids-limit 256 --publish 127.0.0.1::8765 \
+  --cap-drop ALL --security-opt no-new-privileges --pids-limit 1024 --publish 127.0.0.1::8765 \
   --env HOROSA_OPENAI_CHALLENGE="accept-token-${TS}" "${IMAGE}" >/dev/null
 trap 'docker rm -f "${NAME}" >/dev/null 2>&1 || true' EXIT
 PORT="$(docker port "${NAME}" 8765/tcp | head -1 | awk -F: '{print $NF}')"

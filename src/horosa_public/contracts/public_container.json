@@ -1,7 +1,7 @@
 {
   "schema": 2,
   "platform": "linux/amd64",
-  "verified_on": "2026-11-14",
+  "verified_on": "2026-11-15",
   "python_image": "python:3.12.15-slim-bookworm@sha256:9901e0a8d75037d8242ed43155cbcb2d1f61be1356383d8054afb59fd50e39c4",
   "python_image_source": "https://github.com/docker-library/python/tree/2a3b794c223ab067d122719541cdd54a068732a5/3.12/slim-bookworm",
   "python_build_image": "python:3.12.15-bookworm@sha256:a594f7e9df8a4c431265125b5f5d90cd1b81c8a8797fefee69d5b3544be11111",
@@ -64,7 +64,7 @@
   "minimum_docker_free_bytes": 12884901888,
   "startup_timeout_seconds": 240,
   "cache_policy": "The Java fallback keeps volatile process memory; attempted file writes fail on the empty root-owned read-only cache directory. No request cache is retained across process restart.",
-  "verification_note": "Built from horosa-skill v0.50.1 (wheel + runtime seed) with mcp 2.3.0 as horosa-public 0.1.7 (image 78d8f67bcc33), linux/amd64 under Colima vz+Rosetta on an Apple M5 Max host; cold start to /healthz 65 s; 24 tools all noauth/readOnly. tools/list is byte-identical to 0.1.6, so this is a server-only release (no new portal version). Result changes versus 0.1.6 match the skill changelog: decimal latitude 31.23 now renders 31n13 (was 31n14) with the lots moving by 1 arcminute; huangli drops the placeholder 'not returned' section; technique-card setting order. A local run of 180 mixed concurrent calls kept memory at 1.11 GiB and pids at 130. Evidence: notes-local/build/acceptance-20261114T180509Z. Not a native x86_64 host measurement.",
+  "verification_note": "Built from horosa-skill v0.50.1 (wheel + runtime seed) with mcp 2.3.0 as horosa-public 0.1.8 (image 9f6284b1ff42), linux/amd64 under Colima vz+Rosetta on an Apple M5 Max host; cold start to /healthz 24 s; 24 tools all noauth/readOnly; tools/list byte-identical to 0.1.7 and 0.1.6 (server-only release). Run with --pids-limit 1024: the Java backend's three fixed 64-thread pools plus Tomcat, JVM and Python need ~280-300 tasks at steady state, and 256 filled in production on 2026-11-14. /healthz answers 503 ok:false at 90% of pids.max: with --pids-limit 160 it turned 503 at 144 tasks about three minutes after start. Evidence: notes-local/build/acceptance-20261115T061402Z. Not a native x86_64 host measurement.",
   "skill": {
     "version": "0.50.1",
     "wheel": {

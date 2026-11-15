@@ -112,3 +112,16 @@ def test_daily_restart_installer_fails_when_the_container_does_not_restart(tmp_p
     done = subprocess.run(["bash", str(MINI / "install_daily_restart.sh")], env=_restart_env(tmp_path, restarts=False),
                           capture_output=True, text=True)
     assert done.returncode == 1 and "did not restart the container" in done.stdout
+
+
+def test_pids_limit_leaves_room_for_the_java_thread_pools():
+    # 2026-11-14: --pids-limit 256 filled after ~7 days. The Java backend keeps fixed pools of 64 threads
+    # (QueueLog, PeriodTask, CalculatePool) that never shrink, plus Tomcat and JVM threads, and Python
+    # adds ~45: steady state is ~280-300 tasks. Production and acceptance must use the same, larger limit.
+    import re
+    project = Path(__file__).resolve().parents[1]
+    limits = {name: re.findall(r"--pids-limit (\d+)", (project / name).read_text(encoding="utf-8"))
+              for name in ("deploy/mini/run_container.sh", "scripts/accept_container.sh")}
+    assert all(len(found) == 1 for found in limits.values()), limits
+    values = {int(found[0]) for found in limits.values()}
+    assert len(values) == 1 and values.pop() >= 512, limits

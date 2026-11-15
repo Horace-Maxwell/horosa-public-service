@@ -51,11 +51,13 @@ docker run --detach --name horosa-public \
   --tmpfs /tmp:rw,nosuid,nodev,size=64m \
   --cap-drop ALL \
   --security-opt no-new-privileges \
-  --pids-limit 256 \
+  --pids-limit 1024 \
   --publish 127.0.0.1::8765 \
   horosa-public:local
 docker port horosa-public 8765/tcp
 ```
+
+`--pids-limit` 按线程计数，不能低于 512：Java 后端有三个写死 64 线程、不回收的固定池（QueueLog / PeriodTask / CalculatePool），加上 Tomcat、JVM 与 Python，稳态约 280–300。2026-11-14 线上用 256 时满载，计算全部失败而 `/healthz` 仍回 ok（`docs/LESSONS.md`）。自 0.1.8 起 `/healthz` 在 pids 用到上限的 90% 时回 503 与 `ok:false`。
 
 就绪后请求该地址的 `/healthz`，再用 MCP 客户端连接同一地址的 `/mcp`。不要发布到所有网卡，也不要映射 8877 / 9977。
 容器可读的环境变量只有三项：`HOROSA_MCP_ALLOWED_HOSTS`（公网主机名，例如 `mcp.horosa.org`）、
@@ -97,5 +99,6 @@ Supervisor 只有在排盘服务预热记录满足 `loaded > 0`、`failed = 0`�
 | 2026-11-06 | `horosa-public:0.1.5`（skill 0.47.1，mcp 2.3.0；`a995cf6c83c7`） | 同上 | `scripts/accept_container.sh` 全过；服务器指令把寿命边界和只用工具结果移到前 512 字符；导出后重新导入 id 不变 |
 | 2026-11-07 | `horosa-public:0.1.6`（skill 0.47.1，mcp 2.3.0；`b3dde0befe3e`） | 同上 | `scripts/accept_container.sh` 全过：冷启动 33 s；工具和字段说明按门户扫描重写，移除 `zhanCategory`；描述写到的行为逐条实测；导出后重新导入 id 不变 |
 | 2026-11-14 | `horosa-public:0.1.7`（skill 0.50.1，mcp 2.3.0；`78d8f67bcc33`） | 同上 | `scripts/accept_container.sh` 全过：冷启动 65 s；24 工具全 `noauth` / 只读；六次调用结果同上；禁出键 0、`docker diff` 空；约 862 MiB / 138 PID。与 0.1.6 逐个调用比对：`tools/list` 逐字节相同（只改服务器，不出门户新版本）；结果差异都对得上 skill 更新日志：纬度 31.23 写 31n13（原 31n14），阿拉伯点随之差 1′；黄历去掉「年度吉日榜未返回」占位段；技法卡设置项顺序。本机 180 次混合并发调用后内存 1.11 GiB、130 PID，不增长。证据 `notes-local/build/acceptance-20261114T180509Z` |
+| 2026-11-15 | `horosa-public:0.1.8`（skill 0.50.1，mcp 2.3.0；`9f6284b1ff42`） | 同上 | `scripts/accept_container.sh`（`--pids-limit 1024`）全过：冷启动 24 s；24 工具；六次调用结果同上；禁出键 0、`docker diff` 空；约 877 MiB / 133 PID；`tools/list` 与 0.1.7 逐字节相同。另以 `--pids-limit 160` 起一份，约 3 分钟后 144 PID 时 `/healthz` 回 503 `process_limit_near`；同期 0.1.7 容器 2 分钟 137、4 分钟 149 PID（PeriodTask 24 → 36）。证据 `notes-local/build/acceptance-20261115T061402Z` |
 
 仿真下的数字不代表 Mac mini（M4）或原生 x86_64；换机器后按「验收清单」重跑。

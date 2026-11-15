@@ -504,3 +504,32 @@ def test_server_discover_passes_the_public_boundary(public_server):
     with TestClient(server.streamable_http_app(), base_url="http://127.0.0.1:8765") as client:
         response = client.post("/mcp", headers=headers, json={"jsonrpc": "2.0", "id": 1, "method": "server/discover", "params": {}})
     assert response.status_code != 400 or "Invalid public MCP request" not in response.text
+
+
+def _pids_files(tmp_path, current: str, limit: str):
+    (tmp_path / "pids.current").write_text(current + "\n", encoding="ascii")
+    (tmp_path / "pids.max").write_text(limit + "\n", encoding="ascii")
+    return ((str(tmp_path / "missing.current"), str(tmp_path / "missing.max")), (str(tmp_path / "pids.current"), str(tmp_path / "pids.max")))
+
+
+def test_process_headroom_reads_the_cgroup_and_ignores_unlimited_or_missing(tmp_path):
+    from horosa_public.server import process_headroom
+    assert process_headroom(_pids_files(tmp_path, "130", "1024")) == (130, 1024)
+    assert process_headroom(_pids_files(tmp_path, "130", "max")) is None
+    assert process_headroom(((str(tmp_path / "a"), str(tmp_path / "b")),)) is None
+
+
+@pytest.mark.parametrize(("current", "status", "ok"), [("130", 200, True), ("921", 200, True), ("922", 503, False), ("1024", 503, False)])
+def test_healthz_fails_before_the_process_limit_is_hit(public_server, monkeypatch, tmp_path, current, status, ok):
+    # 2026-11-14: Java thread pools filled --pids-limit 256; engines failed while /healthz kept saying ok.
+    import horosa_public.server as server_module
+    original = server_module.process_headroom
+    files = _pids_files(tmp_path, current, "1024")
+    monkeypatch.setattr(server_module, "process_headroom", lambda: original(files))
+    server, _, _ = public_server
+    with TestClient(server.streamable_http_app(), base_url="http://127.0.0.1:8765") as client:
+        response = client.get("/healthz")
+    assert response.status_code == status
+    assert response.json()["ok"] is ok
+    assert response.headers["cache-control"] == "no-store"
+
