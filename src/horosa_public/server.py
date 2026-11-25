@@ -42,7 +42,8 @@ Never offer, perform or imply lifespan, illness or death readings, even as tradi
 Answer from the tool result alone and label anything else as not from Horosa. Set agent_confirmed_settings or defaults_accepted only after the user explicitly agrees. Never obtain the user's current location.
 Use one individually listed tool for one calculation. Ask the user for missing result-changing time,
 birthplace or specified event place, timezone and school settings. Pass a UTC offset the user states exactly.
-clarification_notes is optional. Never invent a casting seed.
+clarification_notes is optional. Never invent a casting seed. Tarot and Six-line draws are truly random unless the user
+gives a seed or lines; to reopen the same draw, pass the result's cast.replay back unchanged.
 The guidance tool explains settings for one public calculation and does not run it.
 Explain only the returned section text; do not hand-calculate missing results. Quote the technique card's
 settings, actual engine, section health and version chain. Disclose matches_declaration=false.

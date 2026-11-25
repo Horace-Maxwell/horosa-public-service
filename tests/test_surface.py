@@ -347,7 +347,8 @@ def test_engine_errors_and_warnings_do_not_echo_payload_or_paths(public_server, 
     assert "PRIVATE_SENTINEL" not in caplog.text
 
 
-def test_explicit_time_casts_remain_supported_and_no_seed_is_invented(public_server):
+def test_casts_without_seed_or_lines_forward_none_and_user_seeds_pass_through(public_server):
+    """No seed or lines means the skill draws with true randomness (v0.53.1); the public layer never invents one."""
     server, service, _ = public_server
     for tool_id in ("tarot", "sixyao"):
         result = invoke(server, tool_id, {**MOMENT, "defaults_accepted": True})

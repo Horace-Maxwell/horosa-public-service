@@ -7,9 +7,9 @@ from pathlib import Path
 import horosa_skill
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILL_VERSION = "0.50.1"
-# From https://github.com/Horace-Maxwell/horosa-skill/releases/download/v0.50.1/SHA256SUMS.txt
-RELEASE_WHEEL_SHA256 = "ec67748a6fe95b3df5bcf69e97f91e9e1cea2102946fbdf5f98271236607931d"
+SKILL_VERSION = "0.53.1"
+# From https://github.com/Horace-Maxwell/horosa-skill/releases/download/v0.53.1/SHA256SUMS.txt
+RELEASE_WHEEL_SHA256 = "d1b52d5c53a092322cccbc0594a29efa1796bb2d8f0f0278e3fea48da94cc563"
 WHEEL_URL = f"https://github.com/Horace-Maxwell/horosa-skill/releases/download/v{SKILL_VERSION}/horosa_skill-{SKILL_VERSION}-py3-none-any.whl"
 
 

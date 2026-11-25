@@ -499,7 +499,7 @@
       "id": "sixyao",
       "name": "horosa_cn_sixyao",
       "title": "Six-line divination / 六爻",
-      "description": "Calculate a Six-line chart from supplied lines or deterministic casting at the explicit event time.",
+      "description": "Calculate a Six-line chart. Without lines or a hexagram code the six lines are cast with true randomness (yarrow stalks by default, or three coins), as in the Horosa desktop app; castMethod time casts from the event time instead. The result's cast.replay holds the six lines; passing them back as lines reopens the same chart.",
       "field_groups": [
         "moment",
         "gate"
@@ -512,6 +512,7 @@
         "gua_code",
         "changed_code",
         "lines",
+        "castMethod",
         "liuyaoSettings"
       ],
       "required": [],
@@ -547,7 +548,7 @@
       "id": "tarot",
       "name": "horosa_cn_tarot",
       "title": "Tarot reading / 塔罗",
-      "description": "Draw a reproducible Tarot spread from the casting date, time and timezone, or from a seed the user supplies. It takes no place input. Never invent a seed.",
+      "description": "Draw a Tarot spread. Without a seed the deck is shuffled with true randomness from the system random source, as in the Horosa desktop app. The result's cast.replay holds the full record; passing it back as seed reopens the same spread. A seed the user supplies gives a reproducible draw. It takes no place input. Never invent a seed.",
       "field_groups": [
         "moment",
         "gate"
@@ -754,7 +755,7 @@
     },
     "sixyao.lines": {
       "type": "array",
-      "description": "Six supplied lines from bottom to top; omit for deterministic event-time casting.",
+      "description": "Six lines from bottom to top, supplied by the user or taken from cast.replay.lines of an earlier result; omit them to cast with true randomness.",
       "minItems": 6,
       "maxItems": 6,
       "items": {
@@ -876,6 +877,15 @@
         }
       },
       "additionalProperties": false
+    },
+    "sixyao.castMethod": {
+      "type": "string",
+      "enum": [
+        "yarrow",
+        "coins",
+        "time"
+      ],
+      "description": "How to cast when no lines or hexagram code are given: yarrow stalks (default) or three coins, both truly random, or time to cast from the event time."
     }
   },
   "forbidden_input_keys": [
@@ -897,6 +907,7 @@
     "timeout_seconds": 60,
     "max_concurrent_tools": 4,
     "max_text_chars": 2048,
+    "max_seed_chars": 4096,
     "max_array_items": 32,
     "max_depth": 6,
     "ephemeris_max_days": 31,

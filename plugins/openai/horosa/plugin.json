@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "horosa",
-  "version": "0.1.6",
+  "version": "0.1.9",
   "description": "Chart casting and traditional divination computed by the Horosa engines: Western astrology, BaZi, Zi Wei Dou Shu, Qi Men Dun Jia, Da Liu Ren, Liu Yao, tarot and Chinese calendar tools.",
   "author": {
     "name": "Hongxu Dong",
@@ -33,7 +33,7 @@
           "Compute Indian (Jyotish) and Chinese seven-luminaries charts",
           "Compute BaZi (Four Pillars) and Zi Wei Dou Shu birth charts",
           "Cast Qi Men Dun Jia, Da Liu Ren, Liu Yao and Xiao Liu Ren charts",
-          "Draw a tarot spread with a deterministic engine",
+          "Draw a truly random tarot spread that can be reopened from its replay record",
           "Convert dates to the Chinese lunar calendar, almanac and solar terms",
           "List ephemeris events such as ingresses, stations, lunations and eclipses for a date range"
         ],
@@ -109,7 +109,7 @@
         "commerce_description": "This plugin does not sell products or process payments."
       },
       "publication": {
-        "release_notes": "Horosa 星阙 0.1.6: first public release with 23 calculation tools and one settings-guidance tool.",
+        "release_notes": "Horosa 星阙 0.1.9: tarot and Liu Yao casts are now truly random by default, as in the Horosa desktop app, and each result returns a replay record that reopens the same draw. Liu Yao can also cast with three coins or from the event time. Engines updated to Horosa Skill 0.53.1. Still 23 calculation tools and one settings-guidance tool.",
         "countries": []
       }
     }

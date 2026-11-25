@@ -40,7 +40,7 @@ CATEGORIES: list[tuple[str, str, str, frozenset[str]]] = [
                 "category", "school", "considerationsMode", "lotsSet", "sincerityConfirmed", "topicId", "tradeSide",
                 "profGrain", "profStart", "minorVariant", "includeTransits", "eclipseTimeMode", "timeAlg", "after23NewDay",
                 "lateZiHourUseNextDay", "southMonth", "cangVersion", "fenyeVersion", "zodiacBoundary", "period", "sihuaSchool",
-                "options", "yue", "isDiurnal", "guirengType", "liuyaoSettings", "showOneThree", "spread", "deck",
+                "options", "yue", "isDiurnal", "guirengType", "liuyaoSettings", "castMethod", "showOneThree", "spread", "deck",
                 "usesReversals", "dignities", "variant", "verdictMode"})),
 ]
 # Sent with every tool; described once above the table instead of on every row.

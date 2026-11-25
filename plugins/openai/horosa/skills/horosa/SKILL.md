@@ -54,6 +54,8 @@ you are unsure which settings matter.
 - Charts cast for the present moment (Qi Men, Liu Yao, Xiao Liu Ren, lunar date, horary) take **no place input**.
   When the client provides a coarse location hint the server uses it; otherwise the server computes with clock time
   and says so in `warnings`. Do not invent coordinates to work around this.
+- Tarot and Liu Yao draws are truly random unless the user gives a seed or lines. To reopen the same draw later,
+  pass the result's `cast.replay` fields back unchanged. Never invent a seed.
 - Do not pass names, questions about third parties, or anything the tool does not list in its schema.
 
 ## 3. Confirm settings before calculating

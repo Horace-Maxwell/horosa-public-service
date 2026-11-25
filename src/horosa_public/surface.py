@@ -18,7 +18,7 @@ import re
 from typing import Any
 
 from jsonschema import Draft202012Validator
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_serializer
 
 from importlib.resources import files as _resource_files
 from horosa_skill.engine.registry import TOOL_DEFINITIONS
@@ -105,7 +105,7 @@ _FIELD_DESCRIPTIONS = {
     "year": "Calendar year of the solar terms, for example 2026.",
     "yue": "Monthly general (Yue Jiang) setting. Leave unset for the Horosa default.",
     "zodiacBoundary": "Year boundary for the zodiac animal: lichun (default) or lunar. Changes only the zodiac line in the chart information.",
-    "seed": "Optional seed the user supplies. Never invent one. Without a seed, the casting date and time give a deterministic draw.",
+    "seed": "Optional seed the user supplies, or cast.replay.seed from an earlier result to reopen that spread. Never invent one. Without a seed the deck is shuffled with true randomness.",
     "nums": "Three positive numbers the user supplies. Omit them only when the event date, time and timezone are given.",
     "inner": "First subject's explicit birth data; no names or current location.",
     "outer": "Second subject's explicit birth data; no names or current location.",
@@ -171,7 +171,7 @@ def validate_public_contract(contract: dict[str, Any]) -> None:
     if guidance.get("name") != "horosa_agent_guidance" or guidance["name"] in names:
         raise _invalid()
     limits = contract.get("limits", {})
-    for key in ("max_request_body_bytes", "max_output_bytes", "timeout_seconds", "max_concurrent_tools", "max_text_chars", "max_array_items", "max_depth", "ephemeris_max_days"):
+    for key in ("max_request_body_bytes", "max_output_bytes", "timeout_seconds", "max_concurrent_tools", "max_text_chars", "max_seed_chars", "max_array_items", "max_depth", "ephemeris_max_days"):
         if type(limits.get(key)) not in (int, float) or limits[key] <= 0:
             raise _invalid()
     if not contract.get("denied_section_patterns") or not contract.get("denied_content_patterns"):
@@ -213,7 +213,9 @@ def _primitive_property(field: str, raw: dict[str, Any]) -> dict[str, Any]:
     if field in {"gender", "zodiacal", "after23NewDay", "lateZiHourUseNextDay", "indiaHsys"}:
         prop["type"] = "integer"
     if prop["type"] == "string":
-        prop["maxLength"] = load_public_surface()["limits"]["max_text_chars"] if field in {"question", "questionText", "askEvent", "clarification_notes", "seed"} else 128
+        limits = load_public_surface()["limits"]
+        # A true-random Tarot record is "tr1-" plus 2688 hex digits (2692 characters); it must fit so it can be passed back.
+        prop["maxLength"] = limits["max_seed_chars"] if field == "seed" else limits["max_text_chars"] if field in {"question", "questionText", "askEvent", "clarification_notes"} else 128
     if prop["type"] == "array":
         if prop.get("items", {}).get("type") in {None, "object", "array"}:
             raise _invalid([field])
@@ -257,22 +259,22 @@ def public_input_schema(tool_id: str) -> dict[str, Any]:
     return {"type": "object", "properties": public_props, "additionalProperties": False, **({"required": required} if required else {})}
 
 
-def _bounded_shape(value: Any, *, depth: int = 0) -> None:
+def _bounded_shape(value: Any, *, depth: int = 0, key: str | None = None) -> None:
     limits = load_public_surface()["limits"]
     if depth > limits["max_depth"]:
         raise _invalid()
     if isinstance(value, dict):
         if set(value) & set(load_public_surface()["forbidden_input_keys"]):
             raise _invalid()
-        for child in value.values():
-            _bounded_shape(child, depth=depth + 1)
+        for name, child in value.items():
+            _bounded_shape(child, depth=depth + 1, key=name)
     elif isinstance(value, list):
         if len(value) > limits["max_array_items"]:
             raise _invalid()
         for child in value:
             _bounded_shape(child, depth=depth + 1)
     elif isinstance(value, str):
-        if len(value) > limits["max_text_chars"]:
+        if len(value) > (limits["max_seed_chars"] if key == "seed" and depth == 1 else limits["max_text_chars"]):
             raise _invalid()
     elif value is not None and type(value) not in (bool, int, float):
         raise _invalid()
@@ -401,14 +403,39 @@ class PublicGuidance(_PublicModel):
     instruction: str
 
 
+class PublicLine(_PublicModel):
+    value: int
+    change: bool = False
+
+
+class PublicReplay(_PublicModel):
+    seed: str | None = None
+    lines: list[PublicLine] | None = None
+
+
+class PublicCast(_PublicModel):
+    method: str
+    random: bool
+    replay: PublicReplay
+
+
 class PublicResult(_PublicModel):
     ok: bool
     tool: str
     sections: list[PublicSection] = Field(default_factory=list)
     technique_card: PublicTechniqueCard | None = None
+    cast: PublicCast | None = None
     warnings: list[str] = Field(default_factory=list)
     error: PublicError | None = None
     guidance: PublicGuidance | None = None
+
+    @model_serializer(mode="wrap")
+    def _omit_absent_cast(self, handler: Any) -> dict[str, Any]:
+        # Only casting tools carry a cast; every other result stays byte-identical to 0.1.8.
+        data = handler(self)
+        if isinstance(data, dict) and data.get("cast") is None:
+            data.pop("cast", None)
+        return data
 
 
 _CONFIRM = (
@@ -507,6 +534,23 @@ def _card(tool_id: str, raw: Any, count: int) -> PublicTechniqueCard | None:
     )
 
 
+def _cast(tool_id: str, raw: Any) -> PublicCast | None:
+    """How a casting tool drew its result, and the replay recipe that reproduces it.
+
+    Only replay keys that are public inputs of the same tool are forwarded, so passing
+    cast.replay back unchanged is always an accepted request."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("replay"), dict):
+        return None
+    fields = set(_public_fields(tool_id))
+    replay = {key: value for key, value in raw["replay"].items() if key in fields and key in PublicReplay.model_fields}
+    if not replay:
+        return None
+    try:
+        return PublicCast(method=str(raw.get("method") or "")[:32], random=raw.get("random") is True, replay=PublicReplay.model_validate(replay))
+    except ValidationError:
+        return None
+
+
 def public_result_size(result: PublicResult) -> int:
     # Count the actual MCP result shape, including both copies and escaped text JSON.
     from mcp.types import CallToolResult, TextContent
@@ -567,7 +611,8 @@ def render_public_result(tool_id: str, envelope: Any, *, place_synthesized: bool
         warnings.append("公共版本已省略不适合一般受众的判读内容。 / Interpretive content unsuitable for a general audience was omitted.")
     if metadata_omitted:
         warnings.append("公共版本已省略依赖导出时刻的附加信息。 / Additional context based on the export time was omitted.")
-    result = PublicResult(ok=True, tool=public_tools()[tool_id]["name"], sections=sections, technique_card=_card(tool_id, data.get("technique_card"), len(sections)), warnings=warnings)
+    result = PublicResult(ok=True, tool=public_tools()[tool_id]["name"], sections=sections, technique_card=_card(tool_id, data.get("technique_card"), len(sections)),
+                          cast=_cast(tool_id, data.get("cast")), warnings=warnings)
     if result.technique_card and result.technique_card.matches_declaration is False:
         result.warnings.append("实际算源与声明不一致。 / Measured computation does not match its declaration.")
     if not sections:
