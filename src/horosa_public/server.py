@@ -28,12 +28,15 @@ from horosa_public.surface import (
     public_guidance,
     public_input_schema,
     public_preflight,
+    public_structured,
+    public_text,
     public_tool_names,
     public_tools,
     render_public_result,
     resolve_place,
     validate_public_payload,
     validate_public_shape,
+    validation_error,
 )
 
 
@@ -204,13 +207,14 @@ class PublicFastMCP(MCPServer):
             try:
                 result = await handler(arguments, self.client_location(context))
             except ToolValidationError as exc:
-                result = public_error(tool_id, fields=exc.details.get("fields", []))
+                result = validation_error(tool_id, exc.details)
             except Exception:
                 # Never serialize/log an exception carrying user inputs or internal paths.
                 result = public_error(tool_id, "tool.public_failed", must_ask_user=False)
+        # 0.1.10: readable sections once (content) + a lean structured copy, instead of the same JSON twice.
         return types.CallToolResult(
-            content=[types.TextContent(type="text", text=result.model_dump_json())],
-            structured_content=result.model_dump(mode="json"),
+            content=[types.TextContent(type="text", text=public_text(result))],
+            structured_content=public_structured(result),
             is_error=not result.ok,
         )
 
@@ -296,7 +300,7 @@ def create_public_mcp_server(service: Any, config: PublicConfig) -> PublicFastMC
                         envelope = service.run_tool(selected, payload, save_result=False)
                         return render_public_result(selected, envelope, place_synthesized=place.synthesized, extra_warnings=place.warnings)
                     except ToolValidationError as exc:
-                        return public_error(selected, fields=exc.details.get("fields", []))
+                        return validation_error(selected, exc.details)
                     except Exception:
                         return public_error(selected, "tool.public_failed", must_ask_user=False)
 

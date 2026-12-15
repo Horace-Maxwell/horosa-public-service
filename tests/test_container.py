@@ -18,8 +18,8 @@ import pytest
 from horosa_public.config import forbidden_environment_fields
 
 PROJECT = Path(__file__).resolve().parents[1]
-SEED_SHA256 = "485b3c76ed0a7eb57333124a319c2965bda22130b12a3bec3a0af88effca5c24"  # SHA256SUMS.txt of v0.53.1
-WHEEL_SHA256 = "d1b52d5c53a092322cccbc0594a29efa1796bb2d8f0f0278e3fea48da94cc563"
+SEED_SHA256 = "fdeba00100f8426c9cd3ffbf1f9992aa29c7c981062a82c964df544468863110"  # SHA256SUMS.txt of v0.55.0
+WHEEL_SHA256 = "5d6b45613ee54672ba0291e39d15313a272c50c38a70639f144826cf72032273"
 
 
 def _load(name: str, path: Path):
@@ -51,7 +51,7 @@ def test_container_pins_match_release_and_vendored_toolchain():
     assert CONTRACT["node"]["version"] == toolchain["node"]["version"]
     assert "jdk-" + CONTRACT["java"]["version"] == toolchain["java"]["temurin_release"]
     assert CONTRACT["platform"] == "linux/amd64"
-    assert CONTRACT["seed"]["version"] == CONTRACT["skill"]["version"] == "0.53.1"
+    assert CONTRACT["seed"]["version"] == CONTRACT["skill"]["version"] == "0.55.0"
     assert CONTRACT["seed"]["sha256"] == SEED_SHA256 and CONTRACT["skill"]["wheel"]["sha256"] == WHEEL_SHA256
     for specification in (CONTRACT["seed"], CONTRACT["node"], CONTRACT["java"], CONTRACT["skill"]["wheel"]):
         assert prepare.SHA256.fullmatch(specification["sha256"])

@@ -56,20 +56,29 @@ calls, leaked_total, failures = {}, 0, []
 for name in ("chart", "huangli", "qimen-noplace", "bazi-place", "horary-noplace", "tarot-withplace-rejected"):
     result = json.load(open(out / f"{name}.json"))["result"]
     content = result["structuredContent"]
-    raw = json.dumps(content, ensure_ascii=False)
-    leaked = [key for key in forbidden if f'"{key}"' in raw]
+    # 0.1.10: section bodies travel once, as readable text in content[0]; scan the whole result, count the "## " headings.
+    text = "".join(item.get("text", "") for item in result.get("content", []) if item.get("type") == "text")
+    raw = json.dumps(result, ensure_ascii=False)
+    leaked = [key for key in forbidden if f'"{key}"' in raw or f"{key}:" in text]
     leaked_total += len(leaked)
     error = (content.get("error") or {}).get("code")
-    calls[name] = f"ok {len(content.get('sections', []))} sections" if content["ok"] else str(error)
-    print(f"{name:26s} ok={content['ok']} sections={len(content.get('sections', []))} warnings={content.get('warnings')} error={error} leaked={leaked}")
+    section_count = sum(1 for line in text.splitlines() if line.startswith("## "))
+    calls[name] = f"ok {section_count} sections" if content["ok"] else str(error)
+    print(f"{name:26s} ok={content['ok']} sections={section_count} warnings={content.get('warnings')} error={error} leaked={leaked}")
     expected_ok = name not in ("horary-noplace", "tarot-withplace-rejected")
     if content["ok"] is not expected_ok:
         failures.append(f"{name}: ok={content['ok']}")
+    if content["ok"] and section_count == 0:
+        failures.append(f"{name}: ok but no sections in the text content")
 expected_errors = {"horary-noplace": "public.location_unavailable", "tarot-withplace-rejected": "tool.public_invalid_payload"}
 for name, code in expected_errors.items():
     if calls[name] != code:
         failures.append(f"{name}: {calls[name]} != {code}")
-qimen = "\n".join(s["text"] for s in json.load(open(out / "qimen-noplace.json"))["result"]["structuredContent"].get("sections", []))
+qimen_text = "".join(item.get("text", "") for item in json.load(open(out / "qimen-noplace.json"))["result"].get("content", []))
+# Only the section bodies: the settings / warnings tail legitimately says "真太阳时" in the clock-time warning.
+qimen = qimen_text.split("\n\n计算设置 / Settings used:")[0].split("\n\n引擎版本")[0].split("\n\n提示 / Warnings:")[0]
+if "## " not in qimen:
+    failures.append("qimen-noplace: no section text to check for a place echo")
 place_echo = "经纬度" in qimen or "真太阳时" in qimen
 if place_echo:
     failures.append("qimen-noplace echoes a synthesized place")

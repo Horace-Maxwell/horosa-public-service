@@ -208,7 +208,8 @@ def test_qimen_without_hint_runs_with_clock_time_and_strips_place_echo(server):
     assert (payload["lat"], payload["lon"], payload["timeAlg"]) == ("0.00", "120.00", 1)
     text = result.structured_content
     assert WARN_CLOCK_TIME in text["warnings"]
-    body = text["sections"][0]["text"]
+    # 0.1.10: section bodies travel once, as readable text; take the first section (warnings follow later).
+    body = result.content[0].text.split("\n## ", 2)[1].split("\n\n", 1)[0]
     assert "经纬度" not in body and "真太阳时" not in body and "时间算法：直接时间" in body and "局数" in body
 
 
@@ -219,7 +220,7 @@ def test_qimen_with_hint_uses_rounded_client_place(server):
     payload = service.calls[-1][1]
     assert (payload["lat"], payload["lon"], payload["timeAlg"]) == ("31.23", "121.47", 0)
     assert WARN_CLIENT_PLACE in result.structured_content["warnings"]
-    assert "经纬度：120e00 0n00" in result.structured_content["sections"][0]["text"]  # a real place is echoed as the engine wrote it
+    assert "经纬度：120e00 0n00" in result.content[0].text  # a real place is echoed as the engine wrote it
 
 
 def test_horary_without_hint_is_a_safe_error_and_runs_nothing(server):

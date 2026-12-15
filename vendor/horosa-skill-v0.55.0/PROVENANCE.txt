@@ -1,6 +1,6 @@
-# Read-only copies from horosa-skill tag v0.53.1 (files the wheel does not ship; the seed helper expects this scripts/ + contracts/ layout). Do not edit; re-copy on a new pin.
-tag: v0.53.1
-tag_commit: 0ce5f80d01be7b8b93565f115aecb43fc8be8452
+# Read-only copies from horosa-skill tag v0.55.0 (files the wheel does not ship; the seed helper expects this scripts/ + contracts/ layout). Do not edit; re-copy on a new pin.
+tag: v0.55.0
+tag_commit: e13026064e3833c96ed1d41a788ade3d791b66fe
 scripts/runtime_seed.py blob=de6d238fb3081090e41d3f559e197fa595c78b7e
 scripts/verify_runtime_release.py blob=ec0d2d237461acda92433260605d959d9a3910d6
 contracts/runtime_python_lock.json blob=be6ad5276fa63712b0bde39e5b1c15bf2e3f809e

@@ -43,7 +43,8 @@ def _serve(state: dict):
             if request["method"] == "tools/list":
                 result = {"tools": state["tools"]}
             else:
-                result = {"isError": state["call_error"], "structuredContent": {"ok": not state["call_error"]}}
+                failed = state["call_error"] or request["params"]["name"] in state["failing"]
+                result = {"isError": failed, "structuredContent": {"ok": not failed}}
             self._send(200, {"jsonrpc": "2.0", "id": request["id"], "result": result})
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
@@ -53,7 +54,7 @@ def _serve(state: dict):
 
 @pytest.fixture
 def service():
-    state = {"health_ok": True, "tools": [GOOD_TOOL], "call_error": False, "challenge_status": 200}
+    state = {"health_ok": True, "tools": [GOOD_TOOL], "call_error": False, "failing": set(), "challenge_status": 200}
     server = _serve(state)
     yield state, f"http://127.0.0.1:{server.server_address[1]}"
     server.shutdown()
@@ -66,13 +67,16 @@ def _run(base: str) -> int:
 def test_healthy_service_passes(service, capsys):
     _, base = service
     assert _run(base) == 0
-    assert "huangli calculation ok" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "huangli calculation ok" in out and "bazi calculation ok" in out
+    assert "timings: tools/list " in out and "huangli " in out.splitlines()[-1] and "bazi " in out.splitlines()[-1]
 
 
 @pytest.mark.parametrize(
     ("breakage", "message"),
     [
         (lambda s: s.update(call_error=True), "isError"),  # engines down while /healthz still says ok (the 11-14 outage)
+        (lambda s: s["failing"].add("horosa_cn_bazi_birth"), "horosa_cn_bazi_birth"),  # only the Node JS engine down (11-14: js_engine.node_unavailable)
         (lambda s: s.update(health_ok=False), "healthz"),
         (lambda s: s.update(tools=[{**GOOD_TOOL, "securitySchemes": None}]), "noauth"),
         (lambda s: s.update(tools=[]), "no tools"),

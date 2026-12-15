@@ -112,12 +112,14 @@ _FIELD_DESCRIPTIONS = {
 }
 
 
-def _invalid(fields: list[str] | None = None) -> ToolValidationError:
+def _invalid(fields: list[str] | None = None, *, missing: bool = False) -> ToolValidationError:
     # Field names only. Never retain validation input, exception text or user values.
+    # `missing` = the user never gave these values (ask them); otherwise a given value had the wrong format
+    # (0.1.10: the old blanket "ask the user for birthplace and timezone" sent models after the wrong question).
     return ToolValidationError(
         "公共参数无效或不完整。 / Public input is invalid or incomplete.",
         code="tool.public_invalid_payload",
-        details={"fields": fields or []},
+        details={"fields": fields or [], "missing": missing},
     )
 
 
@@ -280,6 +282,35 @@ def _bounded_shape(value: Any, *, depth: int = 0, key: str | None = None) -> Non
         raise _invalid()
 
 
+_INTEGER_TEXT = re.compile(r"^[+-]?\d{1,9}$")
+# Confirmation flags stay strictly boolean: they are never coerced (see public_preflight).
+# Coordinates keep their own parser (coordinate_decimal: "31n14", "31.23" or a number) and provenance path.
+_NEVER_COERCE = frozenset({"agent_confirmed_settings", "defaults_accepted", "lat", "lon", "dirLat", "dirLon"})
+
+
+def _coerce_scalars(values: dict[str, Any], schema: dict[str, Any]) -> dict[str, Any]:
+    """Accept the scalar forms models naturally send for a declared field type (0.1.10).
+
+    A number for a string field becomes its decimal text (year 2026 → "2026");
+    an integer-looking string for an integer field becomes the integer (gender "1" → 1). Booleans,
+    nested objects and the confirmation flags are left alone; everything else is still judged by the schema."""
+    properties = schema.get("properties", {})
+    coerced: dict[str, Any] = {}
+    for key, value in values.items():
+        declared = properties.get(key, {}).get("type")
+        if key in _NEVER_COERCE or type(value) is bool:
+            coerced[key] = value
+        elif declared == "string" and type(value) in (int, float):
+            coerced[key] = str(value) if type(value) is int or not value.is_integer() else str(int(value))
+        elif declared == "integer" and isinstance(value, str) and _INTEGER_TEXT.match(value.strip()):
+            coerced[key] = int(value.strip())
+        elif declared == "object" and isinstance(value, dict):
+            coerced[key] = _coerce_scalars(value, properties[key])
+        else:
+            coerced[key] = value
+    return coerced
+
+
 def validate_public_shape(tool_id: str, payload: Any) -> dict[str, Any]:
     """Check the raw boundary before the SDK can discard undeclared argument keys."""
     if not isinstance(payload, dict):
@@ -289,7 +320,7 @@ def validate_public_shape(tool_id: str, payload: Any) -> dict[str, Any]:
     if set(payload) - set(schema["properties"]):
         raise _invalid()
     # Optional nulls are absent, but forbidden keys are refused even when null.
-    clean = {key: value for key, value in payload.items() if value is not None}
+    clean = _coerce_scalars({key: value for key, value in payload.items() if value is not None}, schema)
     # This normalizer also handles nested birth data and gender; it does not calculate charts.
     normalized = normalize_request_payload(clean)
     # Normalization internally adds GPS aliases and timezone provenance. They are
@@ -322,7 +353,7 @@ def validate_public_payload(tool_id: str, payload: Any, *, injected: dict[str, A
     if tool_id == "xiaoliuren" and not clean.get("nums"):
         missing.extend(key for key in ("date", "time", "zone") if not clean.get(key))
     if missing:
-        raise _invalid(missing)
+        raise _invalid(missing, missing=True)
     if tool_id == "ephemeris":
         try:
             span = (date.fromisoformat(clean["endDate"].replace("/", "-")) - date.fromisoformat(clean["startDate"].replace("/", "-"))).days
@@ -376,6 +407,16 @@ class PublicTechniqueCard(_PublicModel):
     public_section_count: int = 0
     contract_clean: bool | None = None
     versions: PublicVersions = Field(default_factory=PublicVersions)
+
+    @model_serializer(mode="wrap")
+    def _omit_unknown(self, handler: Any) -> dict[str, Any]:
+        # 0.1.10: null / empty fields said nothing and cost every reader tokens. All of them are optional in the schema.
+        data = handler(self)
+        if isinstance(data, dict):
+            if isinstance(data.get("versions"), dict):
+                data["versions"] = {key: value for key, value in data["versions"].items() if value is not None}
+            data = {key: value for key, value in data.items() if value not in (None, [], {})}
+        return data
 
 
 class PublicRecovery(_PublicModel):
@@ -443,6 +484,43 @@ _CONFIRM = (
     "Ask the user to confirm the required time, birthplace or specified event place, timezone and calculation settings. "
     "Retry only after explicit confirmation or explicit acceptance of defaults. Never request the user's current location."
 )
+
+
+def _field_hints(tool_id: str, fields: list[str]) -> str:
+    """`field — what it is` for each named field, from the published input schema (static text, never user values)."""
+    if tool_id not in public_tools():
+        return ", ".join(fields)
+    properties = public_input_schema(tool_id)["properties"]
+    return "; ".join(f"{field} — {properties.get(field, {}).get('description', '').rstrip('。. ')}".rstrip(" —") for field in fields)
+
+
+def validation_error(tool_id: str, details: Any) -> PublicResult:
+    """Map a ToolValidationError's details (ours, or the skill's normalizer's) to a public input error.
+
+    The skill reports fields as objects and says itself when only the user can resolve a value (an unrecognizable
+    gender); our own boundary marks absent required fields as `missing`. Values are never copied out."""
+    details = details if isinstance(details, dict) else {}
+    names = [item.get("field") if isinstance(item, dict) else item for item in details.get("fields") or []]
+    recovery = details.get("agent_recovery") if isinstance(details.get("agent_recovery"), dict) else {}
+    ask = details.get("missing") is True or recovery.get("must_ask_user") is True
+    return invalid_input_error(tool_id, [name for name in names if isinstance(name, str)], missing=ask)
+
+
+def invalid_input_error(tool_id: str, fields: list[str] | None, *, missing: bool) -> PublicResult:
+    """An input error that says which fields, and whether to ask the user or just fix the format (0.1.10)."""
+    items = public_tools()
+    safe = [field for field in (fields or []) if field in (_public_fields(tool_id) if tool_id in items else ["tool_name"])]
+    if not safe:
+        return public_error(tool_id, fields=fields)
+    hints = _field_hints(tool_id, safe)
+    if missing:
+        prompt = (f"向用户询问这些缺少或无法识别的信息，拿到后再调用：{hints}。不要猜测或代填。 / "
+                  f"Ask the user for this missing or unrecognizable information, then call again: {hints}. Do not guess or fill it in.")
+    else:
+        prompt = (f"这些参数的格式不对：{hints}。按字段说明改正格式后直接重试，值取自用户已经说过的话；只有用户从没给过这个信息时才去问。 / "
+                  f"These inputs have the wrong format: {hints}. Correct the format and retry right away, using what the user already said; "
+                  "ask the user only if they never gave this information.")
+    return public_error(tool_id, fields=safe, must_ask_user=missing, prompt=prompt)
 
 
 def public_error(tool_id: str, code: str = "tool.public_invalid_payload", *, fields: list[str] | None = None, must_ask_user: bool = True, prompt: str | None = None) -> PublicResult:
@@ -551,12 +629,51 @@ def _cast(tool_id: str, raw: Any) -> PublicCast | None:
         return None
 
 
+def public_structured(result: PublicResult) -> dict[str, Any]:
+    """structuredContent: the result without the section bodies, which travel once, as readable text.
+
+    0.1.10: content used to be this same object dumped as JSON, so every section reached the model twice and
+    the 64 KiB cap cut the natal chart's trailing sections. OpenAI's Apps SDK reference describes
+    structuredContent as "concise data the model can inspect"; `sections` is optional in the output schema."""
+    data = result.model_dump(mode="json")
+    data.pop("sections", None)
+    return {key: value for key, value in data.items() if value is not None}
+
+
+def public_text(result: PublicResult) -> str:
+    """content: what a reader needs to answer — the sections as Markdown, then settings, warnings and recovery."""
+    parts: list[str] = []
+    card = result.technique_card
+    if result.ok and result.sections:
+        heading = f"Horosa 星阙 · {card.technique}" if card else "Horosa 星阙"
+        parts.append(f"# {heading} ({result.tool})")
+        parts.extend(f"## {section.title}\n{section.text}" for section in result.sections)
+    if card and card.settings:
+        parts.append("计算设置 / Settings used: " + "; ".join(f"{item.label} {item.field}={item.value}" for item in card.settings))
+    if card and card.versions.skill:
+        parts.append(f"引擎版本 / Engine version: Horosa Skill {card.versions.skill}")
+    if result.cast is not None:
+        parts.append(f"起卦 / Cast: method={result.cast.method}, random={str(result.cast.random).lower()}. "
+                     "重开同一结果：把结构化结果里的 cast.replay 原样传回。 / To reopen this exact result, pass cast.replay back unchanged.")
+    if result.warnings:
+        parts.append("提示 / Warnings:\n" + "\n".join(f"- {item}" for item in result.warnings))
+    if result.error is not None:
+        recovery = result.error.agent_recovery
+        parts.append(f"未完成 / Not completed ({result.error.code}): {result.error.message}\n{recovery.prompt_to_user}")
+        if recovery.fields:
+            parts.append("字段 / Fields: " + ", ".join(recovery.fields))
+    if result.guidance is not None:
+        lines = [f"- {item.field}{' (required)' if item.required else ''}: {item.description}" for item in result.guidance.fields]
+        parts.append(f"{result.guidance.tool} settings:\n" + "\n".join(lines) + f"\n{result.guidance.instruction}")
+    return "\n\n".join(parts) if parts else ("ok" if result.ok else "error")
+
+
 def public_result_size(result: PublicResult) -> int:
-    # Count the actual MCP result shape, including both copies and escaped text JSON.
+    # Count the actual MCP result shape: readable text plus the lean structured copy.
     from mcp.types import CallToolResult, TextContent
 
-    wire = CallToolResult(content=[TextContent(type="text", text=result.model_dump_json())],
-                          structured_content=result.model_dump(mode="json"), is_error=not result.ok)
+    wire = CallToolResult(content=[TextContent(type="text", text=public_text(result))],
+                          structured_content=public_structured(result), is_error=not result.ok)
     return len(wire.model_dump_json(by_alias=True, exclude_none=True).encode("utf-8"))
 
 
@@ -626,7 +743,7 @@ def render_public_result(tool_id: str, envelope: Any, *, place_synthesized: bool
             if public_result_size(result) > limit:
                 result.sections.pop()
             else:
-                # JSON quoting and the duplicate structured copy make a byte subtraction
+                # JSON quoting makes a byte subtraction
                 # inaccurate. Search whole Unicode prefixes against the actual wire shape.
                 lo, hi = 0, len(original)
                 while lo < hi:

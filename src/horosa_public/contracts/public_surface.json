@@ -911,12 +911,12 @@
     "max_array_items": 32,
     "max_depth": 6,
     "ephemeris_max_days": 31,
-    "max_output_bytes_scope": "Serialized MCP CallToolResult UTF-8 bytes, including content and structuredContent, excluding outer JSON-RPC framing."
+    "max_output_bytes_scope": "Serialized MCP CallToolResult UTF-8 bytes: the readable text content plus structuredContent (without section bodies), excluding outer JSON-RPC framing."
   },
   "output_measurement": {
     "status": "fixture replay measured; full Linux live matrix pending P2",
-    "basis": "Eight repository golden/recorded snapshot samples; includes two MCP copies and JSON quoting. This is not an all-tool maximum or directory compliance approval.",
-    "max_measured_public_mcp_result_bytes": 64308,
+    "basis": "Eight repository golden/recorded snapshot samples, measured on the 0.1.10 wire shape: readable section text in content plus a structured copy without section bodies (0.1.9 sent the same JSON twice, so the same samples measured about twice as large). This is not an all-tool maximum or directory compliance approval.",
+    "max_measured_public_mcp_result_bytes": 31703,
     "cap_rationale": "64 KiB limits anonymous response load, leaves room above the recorded sample maximum, and truncates larger results with a warning.",
     "samples": [
       {
@@ -924,7 +924,7 @@
         "fixture": "tests/fixtures/export_snapshots/astrochart_classical_live_snapshot.txt",
         "sha256": "cf3308c4c62a650c2f9e8f7606efe42f5e8563b68b4c48b8b92d743e5d225fc2",
         "snapshot_utf8_bytes": 31131,
-        "public_mcp_result_bytes": 64308,
+        "public_mcp_result_bytes": 31703,
         "public_sections": 11
       },
       {
@@ -932,7 +932,7 @@
         "fixture": "tests/fixtures/export_snapshots/bazi_live_snapshot.txt",
         "sha256": "0fe68d2552bdef68d25317df80b114d25e018aba4786cd2e327ad61cf0ad23fe",
         "snapshot_utf8_bytes": 627,
-        "public_mcp_result_bytes": 1860,
+        "public_mcp_result_bytes": 851,
         "public_sections": 5
       },
       {
@@ -940,7 +940,7 @@
         "fixture": "tests/fixtures/export_snapshots/ziwei_live_snapshot.txt",
         "sha256": "bcd68f839cd333760e25a4403dd783d52abb8d35027fe08cba248a7263abc7e7",
         "snapshot_utf8_bytes": 347,
-        "public_mcp_result_bytes": 1173,
+        "public_mcp_result_bytes": 562,
         "public_sections": 2
       },
       {
@@ -948,7 +948,7 @@
         "fixture": "tests/fixtures/export_snapshots/qimen_live_snapshot.txt",
         "sha256": "cef5f8aba9820051214f334179095c150b525b035dcc32f1690ea95ac5fa940a",
         "snapshot_utf8_bytes": 658,
-        "public_mcp_result_bytes": 1915,
+        "public_mcp_result_bytes": 873,
         "public_sections": 5
       },
       {
@@ -956,7 +956,7 @@
         "fixture": "tests/fixtures/export_snapshots/liureng_live_snapshot.txt",
         "sha256": "f1d513fb69873ba6cc089e665a1b35d595406976d4072e9660a7a6eec60c16c8",
         "snapshot_utf8_bytes": 799,
-        "public_mcp_result_bytes": 2267,
+        "public_mcp_result_bytes": 1036,
         "public_sections": 6
       },
       {
@@ -964,7 +964,7 @@
         "fixture": "tests/fixtures/export_snapshots/sixyao_live_snapshot.txt",
         "sha256": "a1666363998b2ac93d6df2be58a5e7275bfaa49b012c48c1f37866779a0be41c",
         "snapshot_utf8_bytes": 282,
-        "public_mcp_result_bytes": 1097,
+        "public_mcp_result_bytes": 487,
         "public_sections": 4
       },
       {
@@ -972,7 +972,7 @@
         "fixture": "tests/fixtures/export_snapshots/jieqi_live_snapshot.txt",
         "sha256": "bf258b819caefdcee1edf14080b9d06f364148e8a246176ded0aa3e7e541f19a",
         "snapshot_utf8_bytes": 394,
-        "public_mcp_result_bytes": 1373,
+        "public_mcp_result_bytes": 611,
         "public_sections": 5
       },
       {
@@ -980,7 +980,7 @@
         "fixture": "tests/fixtures/sync311_w3b_guolao_live.json",
         "sha256": "2a27f686e57e81144a53d9e1928192fa4a382b40d172c205151014b2562abda5",
         "snapshot_utf8_bytes": 11274,
-        "public_mcp_result_bytes": 22165,
+        "public_mcp_result_bytes": 10794,
         "public_sections": 12
       }
     ]

@@ -1,13 +1,13 @@
 [project]
 name = "horosa-public"
-version = "0.1.9"
+version = "0.1.10"
 description = "Horosa 星阙 public MCP for the ChatGPT / Codex plugin directory: anonymous, read-only, stateless. Wraps the released horosa-skill without modifying it."
 requires-python = ">=3.12"
 license = "AGPL-3.0-only"
 dependencies = [
   # Pinned release wheel of Horosa Skill (never a source checkout). uv.lock records its sha256;
   # tests/test_dependency_pin.py keeps it equal to the release SHA256SUMS.txt.
-  "horosa-skill @ https://github.com/Horace-Maxwell/horosa-skill/releases/download/v0.53.1/horosa_skill-0.53.1-py3-none-any.whl",
+  "horosa-skill @ https://github.com/Horace-Maxwell/horosa-skill/releases/download/v0.55.0/horosa_skill-0.55.0-py3-none-any.whl",
   "jsonschema>=4.20.0",
   # Same SDK line the skill's own lock resolves to; PublicFastMCP touches MCPServer 2.3 internals.
   "mcp[cli]==2.3.0",

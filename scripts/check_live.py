@@ -2,7 +2,9 @@
 """Outside-in uptime check for the public MCP service. Read-only; standard library only.
 
 Checks, in order: /healthz says ok, tools/list returns tools that all carry noauth + readOnlyHint,
-one real calculation (horosa_cn_huangli) succeeds, and the domain-verification endpoint answers.
+two real calculations succeed (horosa_cn_huangli on the Java backend, horosa_cn_bazi_birth on the Node
+JS engine, which failed on its own on 2026-11-14), and the domain-verification endpoint answers.
+The last line lists how long each request took, so slow drift shows up in the workflow log.
 A failed round is retried (the Mac mini restarts the container once a day, which takes under a
 minute), so a single blip does not page anyone. Exit 0 = healthy, 1 = down or degraded.
 
@@ -20,6 +22,15 @@ import urllib.request
 USER_AGENT = "horosa-uptime-check/1"
 HEADERS = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream", "MCP-Protocol-Version": "2025-11-25", "User-Agent": USER_AGENT}
 SLOW_SECONDS = 30.0
+
+
+def CALCULATIONS() -> list[tuple[str, str, dict]]:
+    """(label, tool, arguments): one Java-backed and one Node-backed calculation, fixed public inputs only."""
+    return [
+        ("huangli", "horosa_cn_huangli", {"date": time.strftime("%Y-%m-%d", time.gmtime()), "defaults_accepted": True}),
+        ("bazi", "horosa_cn_bazi_birth", {"date": "1990-05-17", "time": "08:30:00", "zone": "+08:00", "gender": 1,
+                                          "timeAlg": 1, "defaults_accepted": True}),
+    ]
 
 
 class CheckFailed(Exception):
@@ -76,18 +87,21 @@ def check_once(base: str, *, timeout: float) -> list[str]:
         raise CheckFailed(f"tools/list: not noauth/readOnly: {', '.join(map(str, unsafe))}")
     notes.append(f"tools/list: {len(tools)} tools ({elapsed:.1f} s)")
 
-    arguments = {"date": time.strftime("%Y-%m-%d", time.gmtime()), "defaults_accepted": True}
-    result, elapsed = _rpc(base, "tools/call", {"name": "horosa_cn_huangli", "arguments": arguments}, timeout=timeout)
-    if result.get("isError"):
-        raise CheckFailed("tools/call horosa_cn_huangli: isError")
-    if elapsed > SLOW_SECONDS:
-        raise CheckFailed(f"tools/call horosa_cn_huangli: {elapsed:.1f} s (limit {SLOW_SECONDS:.0f} s)")
-    notes.append(f"huangli calculation ok ({elapsed:.1f} s)")
+    timings = [("tools/list", elapsed)]
+    for label, name, arguments in CALCULATIONS():
+        result, elapsed = _rpc(base, "tools/call", {"name": name, "arguments": arguments}, timeout=timeout)
+        if result.get("isError"):
+            raise CheckFailed(f"tools/call {name}: isError")
+        if elapsed > SLOW_SECONDS:
+            raise CheckFailed(f"tools/call {name}: {elapsed:.1f} s (limit {SLOW_SECONDS:.0f} s)")
+        notes.append(f"{label} calculation ok ({elapsed:.1f} s)")
+        timings.append((label, elapsed))
 
     status, _, _ = _request(f"{base}/.well-known/openai-apps-challenge", timeout=timeout)
     if status != 200:
         raise CheckFailed(f"domain verification endpoint: HTTP {status}")
     notes.append("domain verification endpoint ok")
+    notes.append("timings: " + ", ".join(f"{label} {seconds:.2f} s" for label, seconds in timings))
     return notes
 
 

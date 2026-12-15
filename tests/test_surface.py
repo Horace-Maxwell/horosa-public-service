@@ -185,7 +185,8 @@ def test_success_errors_guidance_all_match_advertised_output_schema(public_serve
     for result in results:
         data = result.structured_content
         Draft202012Validator(tools[data["tool"]].output_schema).validate(data)
-        assert json.loads(result.content[0].text) == data
+        # 0.1.10: content is readable text, not the structured copy again; section bodies live only there.
+        assert "sections" not in data and not result.content[0].text.lstrip().startswith("{")
 
 
 def test_guidance_cannot_discover_hidden_operations_or_request_current_location(public_server):
@@ -429,7 +430,7 @@ def test_mcp_http_actual_tools_list_and_safe_call(public_server):
         assert response.status_code == 200
         data = response.json()["result"]
         assert data["structuredContent"]["ok"] is True
-        assert json.loads(data["content"][0]["text"])["ok"] is True
+        assert data["content"][0]["text"].startswith("# Horosa 星阙")
         assert "mcp-session-id" not in response.headers
 
 
