@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "horosa",
-  "version": "0.1.9",
-  "description": "Chart casting and traditional divination computed by the Horosa engines: Western astrology, BaZi, Zi Wei Dou Shu, Qi Men Dun Jia, Da Liu Ren, Liu Yao, tarot and Chinese calendar tools.",
+  "version": "0.2.0",
+  "description": "Chart casting and traditional divination computed by the Horosa engines: Western astrology, BaZi, Zi Wei Dou Shu, Qi Men Dun Jia, Da Liu Ren, Jinkou Jue, Taiyi, Heluo Lishu, Liu Yao, Lingqi Jing, tarot and Chinese calendar tools.",
   "author": {
     "name": "Hongxu Dong",
     "email": "maxwelldhx@gmail.com",
@@ -24,7 +24,7 @@
       "interface": {
         "displayName": "Horosa 星阙",
         "shortDescription": "Astrology, Bazi & divination",
-        "longDescription": "Horosa 星阙 computes traditional astrology and divination charts from the birth or event data you provide, using the open-source Horosa engines, and returns the computed sections for ChatGPT to explain.\n\nWhat it does: Western natal charts and relationship charts, Indian (Jyotish) charts, the Chinese seven-luminaries chart, horary and electional charts, predictive techniques (solar and lunar returns, annual profections, firdaria, secondary progressions, solar arc directions, ephemeris events), and Chinese techniques: BaZi (Four Pillars), Zi Wei Dou Shu, Qi Men Dun Jia, Da Liu Ren, Liu Yao (six-line divination), Xiao Liu Ren, tarot, lunar calendar conversion, the daily almanac and the yearly solar terms.\n\nHow it works: each technique is a separate read-only tool. Before a calculation that depends on settings (house system, zodiac, time convention, school), the assistant confirms them with you or uses the documented Horosa defaults. Birth charts take the birth date, time, timezone and birthplace at city-level precision; charts cast for the present moment take no place input. Results are the engine's own sections together with a technique card that states the settings and engine used.\n\nLimits: outputs are cultural and entertainment references, not medical, legal or financial advice; the plugin does not give lifespan, illness or death readings. The service is anonymous, keeps no account, and stores neither your inputs nor the results. Source code is published under AGPL-3.0.",
+        "longDescription": "Horosa 星阙 computes traditional astrology and divination charts from the birth or event data you provide, using the open-source Horosa engines, and returns the computed sections for ChatGPT to explain.\n\nWhat it does: Western natal charts and relationship charts, Indian (Jyotish) charts, the Chinese seven-luminaries chart, horary and electional charts, predictive techniques (solar and lunar returns, annual profections, firdaria, secondary progressions, solar arc directions, ephemeris events), and Chinese techniques: BaZi (Four Pillars), Zi Wei Dou Shu, Qi Men Dun Jia, Da Liu Ren, Jinkou Jue, Taiyi Shenshu, Heluo Lishu, Liu Yao (six-line divination), Xiao Liu Ren, the Lingqi Jing oracle, tarot, lunar calendar conversion, the daily almanac and the yearly solar terms. A place lookup turns a city name into coordinates and the timezone offset in force on the date.\n\nHow it works: each technique is a separate read-only tool. Before a calculation that depends on settings (house system, zodiac, time convention, school), the assistant asks you once about all of them, offering the documented Horosa defaults; tools with nothing to confirm run straight away. Birth charts take the birth date, time, timezone and birthplace at city-level precision; charts cast for the present moment take no place input. Results are the engine's own sections together with a technique card that states the settings and engine used.\n\nLimits: outputs are cultural and entertainment references, not medical, legal or financial advice; the plugin does not give lifespan, illness or death readings. The service is anonymous, keeps no account, and stores neither your inputs nor the results. Source code is published under AGPL-3.0.",
         "developerName": "Hongxu Dong",
         "category": "Entertainment",
         "capabilities": [
@@ -32,10 +32,12 @@
           "Compute solar and lunar returns, profections, firdaria, progressions and solar arcs",
           "Compute Indian (Jyotish) and Chinese seven-luminaries charts",
           "Compute BaZi (Four Pillars) and Zi Wei Dou Shu birth charts",
-          "Cast Qi Men Dun Jia, Da Liu Ren, Liu Yao and Xiao Liu Ren charts",
+          "Cast Qi Men Dun Jia, Da Liu Ren, Jinkou Jue, Liu Yao and Xiao Liu Ren charts",
+          "Compute Taiyi Shenshu and Heluo Lishu charts and cast the Lingqi Jing oracle",
           "Draw a truly random tarot spread that can be reopened from its replay record",
           "Convert dates to the Chinese lunar calendar, almanac and solar terms",
-          "List ephemeris events such as ingresses, stations, lunations and eclipses for a date range"
+          "List ephemeris events such as ingresses, stations, lunations and eclipses for a date range",
+          "Look up a birthplace or event place offline for its coordinates and timezone"
         ],
         "websiteURL": "https://horosa.org/",
         "supportURL": "https://horosa.org/support",
@@ -109,7 +111,7 @@
         "commerce_description": "This plugin does not sell products or process payments."
       },
       "publication": {
-        "release_notes": "Horosa 星阙 0.1.9: tarot and Liu Yao casts are now truly random by default, as in the Horosa desktop app, and each result returns a replay record that reopens the same draw. Liu Yao can also cast with three coins or from the event time. Engines updated to Horosa Skill 0.53.1. Still 23 calculation tools and one settings-guidance tool.",
+        "release_notes": "Horosa 星阙 0.2.0: four more techniques (Jinkou Jue, Taiyi Shenshu, Heluo Lishu and the Lingqi Jing oracle) and an offline place lookup that gives a city's coordinates and the timezone offset in force on the date. Tools with nothing to confirm now run straight away, and the confirmation request lists every setting with its default so the assistant asks once. Results are returned as readable text, and tool descriptions say when to use each tool. Engines updated to Horosa Skill 0.55.0. Now 27 calculation tools, one place lookup and one settings-guidance tool.",
         "countries": []
       }
     }

@@ -78,7 +78,7 @@ Supervisor 只有在排盘服务预热记录满足 `loaded > 0`、`failed = 0`�
 ## 验收清单（每次重建镜像后）
 
 1. `docker build` 成功，`horosa-public --version` 与 `horosa_skill.__version__` 符合契约。
-2. 冷启动到 `/healthz` 200 的时间；`tools/list` 恰好 24 个工具，全部 `noauth` 与只读注解。
+2. 冷启动到 `/healthz` 200 的时间；`tools/list` 恰好 29 个工具（0.2.0 起；之前 24），全部 `noauth` 与只读注解，共用一份 outputSchema。
 3. 一次本命盘、一次黄历、一次不带位置的奇门（应按钟表时并带告警），输出里没有请求值回显、没有 id 与时间戳。
 4. 文件 / 日志 canary：运行前后容器内无新增文件内容；`docker diff` 为空。
 5. 把结果写回 `public_container.json` 的 `verified_on`，并把证据放到 `notes-local/`。

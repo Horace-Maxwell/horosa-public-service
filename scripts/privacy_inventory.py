@@ -41,7 +41,7 @@ CATEGORIES: list[tuple[str, str, str, frozenset[str]]] = [
                 "profGrain", "profStart", "minorVariant", "includeTransits", "eclipseTimeMode", "timeAlg", "after23NewDay",
                 "lateZiHourUseNextDay", "southMonth", "cangVersion", "fenyeVersion", "zodiacBoundary", "period", "sihuaSchool",
                 "options", "yue", "isDiurnal", "guirengType", "liuyaoSettings", "castMethod", "showOneThree", "spread", "deck",
-                "usesReversals", "dignities", "variant", "verdictMode"})),
+                "usesReversals", "dignities", "variant", "verdictMode", "diFen", "quHuaGong"})),
 ]
 # Sent with every tool; described once above the table instead of on every row.
 GATE = frozenset({"agent_confirmed_settings", "defaults_accepted", "clarification_notes"})
@@ -49,6 +49,7 @@ GATE = frozenset({"agent_confirmed_settings", "defaults_accepted", "clarificatio
 PLACE = {
     "user": ("必填：出生地或事件地点，城市级", "Required: birthplace or event place, city level"),
     "user_optional": ("可选：出生地，只影响真太阳时", "Optional: birthplace, only for true solar time"),
+    "lookup": ("你给出的地名，在离线城市库里查", "The place name you give, searched in an offline city library"),
     "client": ("不收地点；用 ChatGPT 的粗略位置（如你共享）", "No place input; ChatGPT's coarse location, if you share it"),
     "none": ("不用地点", "No place"),
 }
@@ -97,6 +98,9 @@ def rows(contract: dict) -> list[tuple[str, str, str, str]]:
                 label += " <code>" + html.escape(", ".join(used)) + "</code>"
             parts.append(label)
         out.append((tool["name"], _tool_cell(tool), _cell(*place), "<br>".join(parts)))
+    lookup = contract["place_lookup"]
+    out.append((lookup["name"], _tool_cell(lookup), _cell(*PLACE["lookup"]),
+                _cell("要查询的日期与可选时刻（决定当天的时区偏移）", "date and optional time to look up (sets that day's UTC offset)") + " <code>date, time</code>"))
     guidance = contract["guidance"]
     out.append((guidance["name"], _tool_cell(guidance), _cell(*PLACE["none"]),
                 _cell("要说明的工具名", "name of the tool to explain") + " <code>tool_name</code>"))
@@ -112,7 +116,7 @@ def _tool_cell(tool: dict) -> str:
 def render(contract: dict) -> str:
     body = "\n".join(f'<tr><th scope="row">{tool}</th><td>{place}</td><td>{inputs}</td></tr>' for _, tool, place, inputs in rows(contract))
     return (f'{START}\n<div class="inventory"><table>\n'
-            f'<caption>{_cell(f"{len(contract["tools"]) + 1} 个工具各收哪些输入", f"Inputs each of the {len(contract["tools"]) + 1} tools accepts")}</caption>\n'
+            f'<caption>{_cell(f"{len(contract["tools"]) + 2} 个工具各收哪些输入", f"Inputs each of the {len(contract["tools"]) + 2} tools accepts")}</caption>\n'
             f'<thead><tr><th scope="col">{_cell("工具", "Tool")}</th><th scope="col">{_cell("地点", "Place")}</th>'
             f'<th scope="col">{_cell("其他输入", "Other inputs")}</th></tr></thead>\n<tbody>\n{body}\n</tbody></table></div>\n{END}')
 

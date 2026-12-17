@@ -1,6 +1,6 @@
 ---
 name: horosa
-description: Use the Horosa 星阙 tools whenever the user asks to cast, compute or explain a chart or divination — Western natal or predictive charts, Indian charts, BaZi, Zi Wei Dou Shu, Qi Men Dun Jia, Da Liu Ren, Liu Yao, Xiao Liu Ren, tarot, Chinese lunar calendar, almanac or solar terms. Every calculation is a separate read-only tool; confirm result-changing settings first, explain only from the returned sections, and never calculate by hand.
+description: Use the Horosa 星阙 tools whenever the user asks to cast, compute or explain a chart or divination — Western natal or predictive charts, Indian charts, BaZi, Zi Wei Dou Shu, Qi Men Dun Jia, Da Liu Ren, Jinkou Jue, Taiyi, Heluo Lishu, Liu Yao, Xiao Liu Ren, Lingqi Jing, tarot, Chinese lunar calendar, almanac or solar terms. Every calculation is a separate read-only tool; look up places with horosa_place_search, confirm result-changing settings when a tool asks, explain only from the returned sections, and never calculate by hand.
 ---
 
 # Horosa 星阙 — how to work with the calculation tools
@@ -35,6 +35,10 @@ calculation, and explain the returned sections. These outputs are cultural and e
 - `horosa_cn_liureng_gods` — Da Liu Ren chart / 大六壬 — birthplace optional; omitted = clock time
 - `horosa_cn_sixyao` — Six-line divination / 六爻 — no place input (cast for here and now)
 - `horosa_cn_xiaoliuren` — Xiao Liu Ren / 小六壬 — no place input (cast for here and now)
+- `horosa_cn_jinkou` — Jinkou Jue chart / 金口诀 — place of the question optional; omitted = clock time
+- `horosa_cn_taiyi` — Taiyi Shenshu chart / 太乙神数 — place optional; omitted = clock time
+- `horosa_cn_heluo` — Heluo Lishu / 河洛理数 — birthplace longitude optional; omitted = clock time
+- `horosa_cn_lingqi` — Lingqi Jing oracle / 灵棋经 — no place
 
 ### Calendar and tarot
 - `horosa_cn_nongli_time` — Chinese lunar calendar / 农历换算 — no place input (cast for here and now)
@@ -42,27 +46,32 @@ calculation, and explain the returned sections. These outputs are cultural and e
 - `horosa_cn_jieqi_year` — Yearly solar terms / 二十四节气 — birthplace or event place (city level) required
 - `horosa_cn_tarot` — Tarot reading / 塔罗 — no place
 
-`horosa_agent_guidance` explains the settings of one tool (pass its `tool_name`) and runs nothing. Use it when
-you are unsure which settings matter.
+`horosa_place_search` turns a place name into city-level `lat`, `lon` and the `zone` in force on the given date
+(daylight saving and historical offsets included). `horosa_agent_guidance` explains the settings of one tool (pass
+its `tool_name`) and runs nothing.
 
 ## 2. Collect inputs honestly
 
 - Dates are `YYYY-MM-DD`, times `HH:mm:ss` (24-hour), timezones a UTC offset such as `+08:00` or an IANA name.
 - If the user states a UTC offset, pass exactly that offset. An IANA name applies historical daylight saving: `Asia/Shanghai` is UTC+9 in the summers of 1986–1991. That is correct, not an engine error.
-- Birth charts need the birthplace at **city level**; a city name resolved to two-decimal coordinates is enough.
+- Birth charts need the birthplace at **city level**. When the user names a place, call `horosa_place_search` with
+  that name and the birth or event date, then pass its `lat`, `lon` and `zone` unchanged. If it lists several
+  candidates, ask the user which one; if it finds nothing, ask for a more specific name. Do not guess coordinates.
   Never ask for a street address or GPS reading, and never substitute the user's current location for a birthplace.
 - Charts cast for the present moment (Qi Men, Liu Yao, Xiao Liu Ren, lunar date, horary) take **no place input**.
   When the client provides a coarse location hint the server uses it; otherwise the server computes with clock time
   and says so in `warnings`. Do not invent coordinates to work around this.
-- Tarot and Liu Yao draws are truly random unless the user gives a seed or lines. To reopen the same draw later,
+- Tarot, Liu Yao and Lingqi Jing casts are truly random unless the user gives a seed or lines. To reopen the same draw later,
   pass the result's `cast.replay` fields back unchanged. Never invent a seed.
 - Do not pass names, questions about third parties, or anything the tool does not list in its schema.
 
 ## 3. Confirm settings before calculating
 
-A tool answers `agent_guidance.required` with `agent_recovery.prompt_to_user` when a result-changing setting is
-missing. Ask the user, then retry with `agent_confirmed_settings: true` — or with `defaults_accepted: true` only
-when the user explicitly accepts the Horosa defaults. Never set either flag on your own initiative.
+Tools with result-changing settings answer `agent_guidance.required` first. Its `agent_recovery.prompt_to_user`
+lists every such setting with its default: ask the user about all of them in one message, then retry with their
+choices and `agent_confirmed_settings: true` — or with `defaults_accepted: true` when they accept the defaults.
+Never set either flag on your own initiative. Tools with nothing to confirm (almanac, solar terms, Lingqi Jing,
+place lookup) run straight away. Lingqi Jing needs the user's question.
 
 ## 4. Explain only what came back
 

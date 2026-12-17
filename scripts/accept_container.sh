@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 镜像验收（docs/PUBLIC_CONTAINER.md「验收清单」的第 2–4 条）：冷启动、tools/list、六次调用、输出键与回显检查、docker diff。
+# 镜像验收（docs/PUBLIC_CONTAINER.md「验收清单」的第 2–4 条）：冷启动、tools/list、十五次调用（0.2.0 起含地名查询与四个新技法）、输出键与回显检查、docker diff。
 # 用法：bash scripts/accept_container.sh <image-tag>     例：bash scripts/accept_container.sh horosa-public:0.1.6
 # 只绑宿主回环的随机端口；只删除本脚本自己建的容器 horosa-public-accept。证据写到 notes-local/build/acceptance-<UTC 时间>/。
 set -euo pipefail
@@ -40,6 +40,15 @@ call qimen-noplace '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"nam
 call bazi-place '{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"horosa_cn_bazi_birth","arguments":{"date":"1990-06-15","time":"08:30:00","zone":"+08:00","lat":"31n13","lon":"121e28","gender":1,"defaults_accepted":true}}}'
 call horary-noplace '{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"horosa_chart_horary","arguments":{"date":"2026-10-04","time":"09:30:00","zone":"+08:00","defaults_accepted":true}}}'
 call tarot-withplace-rejected '{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"horosa_cn_tarot","arguments":{"date":"2026-10-04","time":"09:30:00","zone":"+08:00","lat":"31n13","lon":"121e28","defaults_accepted":true}}}'
+# 0.2.0: offline place lookup (Node + city library in the image), the settings gate only where there is something to confirm, four techniques.
+call place '{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"horosa_place_search","arguments":{"query":"上海","date":"1990-06-15"}}}'
+call place-unknown '{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"horosa_place_search","arguments":{"query":"Qzxwvplonk"}}}'
+call huangli-noflag '{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"horosa_cn_huangli","arguments":{"date":"2026-10-04"}}}'
+call chart-noflag '{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"horosa_astro_chart","arguments":{"date":"1990-06-15","time":"08:30:00","zone":"+08:00","lat":"31.23","lon":"121.47"}}}'
+call jinkou '{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"horosa_cn_jinkou","arguments":{"date":"2026-10-04","time":"09:30:00","zone":"+08:00","lat":"31.23","lon":"121.47","defaults_accepted":true}}}'
+call taiyi '{"jsonrpc":"2.0","id":13,"method":"tools/call","params":{"name":"horosa_cn_taiyi","arguments":{"date":"2026-10-04","time":"09:30:00","zone":"+08:00","defaults_accepted":true}}}'
+call lingqi '{"jsonrpc":"2.0","id":14,"method":"tools/call","params":{"name":"horosa_cn_lingqi","arguments":{"date":"2026-10-04","time":"09:30:00","zone":"+08:00","question":"这次搬家顺利吗"}}}'
+call heluo '{"jsonrpc":"2.0","id":15,"method":"tools/call","params":{"name":"horosa_cn_heluo","arguments":{"date":"1990-06-15","time":"08:30:00","zone":"+08:00","lon":"121.47","gender":1,"defaults_accepted":true}}}'
 docker diff "${NAME}" > "${OUT}/diff-after.txt" 2>&1 || true
 STATS="$(docker stats --no-stream --format '{{.MemUsage}}|{{.PIDs}}' "${NAME}")"
 VERSIONS="$(docker exec "${NAME}" /opt/horosa/mcp-venv/bin/python -c 'import horosa_public, horosa_skill; print(horosa_public.__version__, horosa_skill.__version__)')"
@@ -53,7 +62,10 @@ tools = json.load(open(out / "tools-list.json"))["result"]["tools"]
 noauth = all(t.get("annotations", {}).get("readOnlyHint") is True and t.get("_meta", {}).get("securitySchemes") == [{"type": "noauth"}] for t in tools)
 forbidden = ["trace_id", "group_id", "memory_ref", "run_id", "generated_at", "timestamp", "input_normalized", "artifact_path"]
 calls, leaked_total, failures = {}, 0, []
-for name in ("chart", "huangli", "qimen-noplace", "bazi-place", "horary-noplace", "tarot-withplace-rejected"):
+NAMES = ("chart", "huangli", "qimen-noplace", "bazi-place", "horary-noplace", "tarot-withplace-rejected",
+         "place", "place-unknown", "huangli-noflag", "chart-noflag", "jinkou", "taiyi", "lingqi", "heluo")
+REJECTED = ("horary-noplace", "tarot-withplace-rejected", "place-unknown", "chart-noflag")
+for name in NAMES:
     result = json.load(open(out / f"{name}.json"))["result"]
     content = result["structuredContent"]
     # 0.1.10: section bodies travel once, as readable text in content[0]; scan the whole result, count the "## " headings.
@@ -65,12 +77,13 @@ for name in ("chart", "huangli", "qimen-noplace", "bazi-place", "horary-noplace"
     section_count = sum(1 for line in text.splitlines() if line.startswith("## "))
     calls[name] = f"ok {section_count} sections" if content["ok"] else str(error)
     print(f"{name:26s} ok={content['ok']} sections={section_count} warnings={content.get('warnings')} error={error} leaked={leaked}")
-    expected_ok = name not in ("horary-noplace", "tarot-withplace-rejected")
+    expected_ok = name not in REJECTED
     if content["ok"] is not expected_ok:
         failures.append(f"{name}: ok={content['ok']}")
     if content["ok"] and section_count == 0:
         failures.append(f"{name}: ok but no sections in the text content")
-expected_errors = {"horary-noplace": "public.location_unavailable", "tarot-withplace-rejected": "tool.public_invalid_payload"}
+expected_errors = {"horary-noplace": "public.location_unavailable", "tarot-withplace-rejected": "tool.public_invalid_payload",
+                   "place-unknown": "place.not_found", "chart-noflag": "agent_guidance.required"}
 for name, code in expected_errors.items():
     if calls[name] != code:
         failures.append(f"{name}: {calls[name]} != {code}")
@@ -82,8 +95,18 @@ if "## " not in qimen:
 place_echo = "经纬度" in qimen or "真太阳时" in qimen
 if place_echo:
     failures.append("qimen-noplace echoes a synthesized place")
+place_text = "".join(item.get("text", "") for item in json.load(open(out / "place.json"))["result"].get("content", []))
+# China kept summer time 1986-1991: on 1990-06-15 Shanghai is UTC+9, and the lookup must say so.
+if "lat=31.23, lon=121.47, zone=+09:00" not in place_text:
+    failures.append("place: 上海 on 1990-06-15 did not resolve to lat=31.23, lon=121.47, zone=+09:00")
+heluo_warnings = json.load(open(out / "heluo.json"))["result"]["structuredContent"].get("warnings") or []
+if any("incomplete" in w for w in heluo_warnings):
+    failures.append("heluo: engine warning surfaced")
+if "cast" not in json.load(open(out / "lingqi.json"))["result"]["structuredContent"]:
+    failures.append("lingqi: no cast replay record")
+schemas = {json.dumps(t.get("outputSchema"), sort_keys=True) for t in tools}
 diff_lines = len((out / "diff-after.txt").read_text().splitlines())
-if len(tools) != 24 or not noauth:
+if len(tools) != 29 or not noauth or len(schemas) != 1:
     failures.append(f"tools={len(tools)} noauth={noauth}")
 if leaked_total or diff_lines:
     failures.append(f"leaked={leaked_total} docker_diff_lines={diff_lines}")

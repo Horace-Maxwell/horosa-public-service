@@ -33,7 +33,7 @@
       "id": "chart",
       "name": "horosa_astro_chart",
       "title": "Western natal chart / 西洋本命盘",
-      "description": "Calculate a Western natal chart from an explicitly provided birth time and birthplace.",
+      "description": "Calculate a Western natal chart from an explicitly provided birth time and birthplace. Use this when the user asks about a birth chart, its signs, houses, planets or aspects.",
       "field_groups": [
         "birth",
         "gate"
@@ -47,13 +47,19 @@
         "cnUnifiedZone"
       ],
       "required": [],
-      "place": "user"
+      "place": "user",
+      "confirm": {
+        "hsys": "1 (Alcabitius)",
+        "zodiacal": "0 (tropical)",
+        "siderealAyanamsa": "lahiri (only used when sidereal)",
+        "tradition": "false"
+      }
     },
     {
       "id": "relative",
       "name": "horosa_astro_relative",
       "title": "Relationship charts / 合盘",
-      "description": "Compare two explicitly supplied birth charts using the selected relationship method.",
+      "description": "Compare two explicitly supplied birth charts using the selected relationship method. Use this when the user asks how two people's charts relate (compatibility, synastry, composite).",
       "field_groups": [
         "none",
         "gate"
@@ -67,13 +73,18 @@
         "relative"
       ],
       "required": [],
-      "place": "user"
+      "place": "user",
+      "confirm": {
+        "relative": "0 (comparison chart)",
+        "hsys": "1 (Alcabitius)",
+        "zodiacal": "0 (tropical)"
+      }
     },
     {
       "id": "india_chart",
       "name": "horosa_astro_india_chart",
       "title": "Indian astrology chart / 印度占星",
-      "description": "Calculate an Indian astrology birth chart with confirmed houses, ayanamsa and observation dates.",
+      "description": "Calculate an Indian astrology birth chart with confirmed houses, ayanamsa and observation dates. Use this when the user asks for Vedic or Indian (Jyotish) astrology.",
       "field_groups": [
         "birth",
         "gate"
@@ -91,13 +102,18 @@
         "transitDate",
         "tajakaYear"
       ],
-      "place": "user"
+      "place": "user",
+      "confirm": {
+        "indiaSchool": "parashari",
+        "indiaHsys": "the school's preset",
+        "indiaAyanamsa": "the school's preset (Lahiri)"
+      }
     },
     {
       "id": "guolao_chart",
       "name": "horosa_astro_guolao_chart",
       "title": "Seven luminaries chart / 七政四余",
-      "description": "Calculate a Seven Luminaries and Four Residuals chart using explicit birth and target times.",
+      "description": "Calculate a Seven Luminaries and Four Residuals chart using explicit birth and target times. Use this when the user asks for Seven Luminaries and Four Residuals (七政四余) astrology.",
       "field_groups": [
         "birth",
         "gate"
@@ -114,13 +130,17 @@
         "moiraTransitDate",
         "moiraTransitTime"
       ],
-      "place": "user"
+      "place": "user",
+      "confirm": {
+        "hsys": "1 (Alcabitius)",
+        "doubingSu28": "0"
+      }
     },
     {
       "id": "horary",
       "name": "horosa_chart_horary",
       "title": "Horary chart / 卜卦占星",
-      "description": "Calculate a horary chart for an explicit question time. It takes no place input: it uses the coarse location the client provides, and returns an error without calculating when no location is available.",
+      "description": "Calculate a horary chart for an explicit question time. It takes no place input: it uses the coarse location the client provides, and returns an error without calculating when no location is available. Use this when the user asks one specific question to be judged by the chart of the moment it is asked.",
       "field_groups": [
         "moment",
         "gate"
@@ -144,13 +164,17 @@
       "place_fallback": "required",
       "descriptions": {
         "school": "Horary school, which sets the house and term systems. Defaults to classical."
+      },
+      "confirm": {
+        "category": "general",
+        "school": "classical"
       }
     },
     {
       "id": "election",
       "name": "horosa_chart_election",
       "title": "Electional chart / 择时单盘",
-      "description": "Calculate one electional chart for an explicit event time; this does not scan date ranges.",
+      "description": "Calculate one electional chart for an explicit event time; this does not scan date ranges. Use this when the user wants to judge whether one proposed date and time suits an event.",
       "field_groups": [
         "birth",
         "gate"
@@ -172,13 +196,17 @@
         "lat": "Latitude of the place where the elected event will happen, city-level precision; not the user's current location.",
         "lon": "Longitude of the place where the elected event will happen, city-level precision; not the user's current location.",
         "school": "Electional school: modern_main (default), hellenistic, persian, renaissance or modern_revival."
+      },
+      "confirm": {
+        "school": "modern_main",
+        "topicId": "unset (a general election)"
       }
     },
     {
       "id": "solarreturn",
       "name": "horosa_predict_solarreturn",
       "title": "Solar return / 太阳返照",
-      "description": "Calculate a solar return for the birth chart and explicit target time and event location.",
+      "description": "Calculate a solar return for the birth chart and explicit target time and event location. Use this when the user asks about the year ahead from a birthday (solar return).",
       "field_groups": [
         "birth",
         "gate"
@@ -203,13 +231,17 @@
         "dirLat": "Optional latitude of the target event place (for example where the return is spent), city-level; defaults to the birthplace. Not the user's current location.",
         "dirLon": "Optional longitude of the target event place, city-level; defaults to the birthplace. Not the user's current location.",
         "dirZone": "Optional timezone at the target event place; defaults to the birth timezone."
+      },
+      "confirm": {
+        "hsys": "1 (Alcabitius)",
+        "zodiacal": "0 (tropical)"
       }
     },
     {
       "id": "lunarreturn",
       "name": "horosa_predict_lunarreturn",
       "title": "Lunar return / 月亮返照",
-      "description": "Calculate a lunar return for the birth chart and explicit target time and event location.",
+      "description": "Calculate a lunar return for the birth chart and explicit target time and event location. Use this when the user asks about the coming month (lunar return).",
       "field_groups": [
         "birth",
         "gate"
@@ -234,13 +266,17 @@
         "dirLat": "Optional latitude of the target event place (for example where the return is spent), city-level; defaults to the birthplace. Not the user's current location.",
         "dirLon": "Optional longitude of the target event place, city-level; defaults to the birthplace. Not the user's current location.",
         "dirZone": "Optional timezone at the target event place; defaults to the birth timezone."
+      },
+      "confirm": {
+        "hsys": "1 (Alcabitius)",
+        "zodiacal": "0 (tropical)"
       }
     },
     {
       "id": "profection",
       "name": "horosa_predict_profection",
       "title": "Annual profections / 小限推运",
-      "description": "Calculate profections with an explicit target time and confirmed settings.",
+      "description": "Calculate profections with an explicit target time and confirmed settings. Use this when the user asks which house or planet rules a given year of life.",
       "field_groups": [
         "birth",
         "gate"
@@ -267,13 +303,18 @@
         "dirLat": "Optional latitude of the target event place (for example where the return is spent), city-level; defaults to the birthplace. Not the user's current location.",
         "dirLon": "Optional longitude of the target event place, city-level; defaults to the birthplace. Not the user's current location.",
         "dirZone": "Optional timezone at the target event place; defaults to the birth timezone."
+      },
+      "confirm": {
+        "hsys": "1 (Alcabitius)",
+        "zodiacal": "0 (tropical)",
+        "profStart": "asc"
       }
     },
     {
       "id": "firdaria",
       "name": "horosa_predict_firdaria",
       "title": "Firdaria periods / 法达星限",
-      "description": "Calculate the Firdaria planetary period timeline from an explicit birth chart.",
+      "description": "Calculate the Firdaria planetary period timeline from an explicit birth chart. Use this when the user asks about the Persian planetary periods of a life.",
       "field_groups": [
         "birth",
         "gate"
@@ -287,13 +328,17 @@
         "cnUnifiedZone"
       ],
       "required": [],
-      "place": "user"
+      "place": "user",
+      "confirm": {
+        "hsys": "1 (Alcabitius)",
+        "zodiacal": "0 (tropical)"
+      }
     },
     {
       "id": "prog",
       "name": "horosa_predict_progressions",
       "title": "Secondary progressions / 次限推运",
-      "description": "Calculate progressions for explicit birth and target times with confirmed progression settings.",
+      "description": "Calculate progressions for explicit birth and target times with confirmed progression settings. Use this when the user asks about secondary progressions for a target date.",
       "field_groups": [
         "birth",
         "gate"
@@ -324,13 +369,18 @@
         "dirLat": "Optional latitude of the target event place (for example where the return is spent), city-level; defaults to the birthplace. Not the user's current location.",
         "dirLon": "Optional longitude of the target event place, city-level; defaults to the birthplace. Not the user's current location.",
         "dirZone": "Optional timezone at the target event place; defaults to the birth timezone."
+      },
+      "confirm": {
+        "hsys": "1 (Alcabitius)",
+        "zodiacal": "0 (tropical)",
+        "minorVariant": "the Horosa default"
       }
     },
     {
       "id": "solararc",
       "name": "horosa_predict_solararc",
       "title": "Solar arc directions / 太阳弧",
-      "description": "Calculate solar arc directions for an explicitly supplied target time and event location.",
+      "description": "Calculate solar arc directions for an explicitly supplied target time and event location. Use this when the user asks about solar arc directions for a target date.",
       "field_groups": [
         "birth",
         "gate"
@@ -355,13 +405,17 @@
         "dirLat": "Optional latitude of the target event place (for example where the return is spent), city-level; defaults to the birthplace. Not the user's current location.",
         "dirLon": "Optional longitude of the target event place, city-level; defaults to the birthplace. Not the user's current location.",
         "dirZone": "Optional timezone at the target event place; defaults to the birth timezone."
+      },
+      "confirm": {
+        "hsys": "1 (Alcabitius)",
+        "zodiacal": "0 (tropical)"
       }
     },
     {
       "id": "ephemeris",
       "name": "horosa_predict_ephemeris",
       "title": "Planetary ephemeris / 星历",
-      "description": "List ephemeris events (sign ingresses, stations, lunations and eclipses) and transits to a birth chart for an explicit date range of up to 31 days.",
+      "description": "List ephemeris events (sign ingresses, stations, lunations and eclipses) and transits to a birth chart for an explicit date range of up to 31 days. Use this when the user asks what the planets do over a coming period, or about transits to a birth chart.",
       "field_groups": [
         "birth",
         "gate"
@@ -382,13 +436,17 @@
         "startDate",
         "endDate"
       ],
-      "place": "user"
+      "place": "user",
+      "confirm": {
+        "zodiacal": "0 (tropical)",
+        "includeTransits": "true"
+      }
     },
     {
       "id": "bazi_birth",
       "name": "horosa_cn_bazi_birth",
       "title": "Bazi birth chart / 八字",
-      "description": "Calculate the Four Pillars birth chart with confirmed gender, time convention and school.",
+      "description": "Calculate the Four Pillars birth chart with confirmed gender, time convention and school. Use this when the user asks for a BaZi / Four Pillars (八字) reading of a birth.",
       "field_groups": [
         "moment",
         "gate"
@@ -416,13 +474,19 @@
         "lat": "Optional birthplace latitude; only used for true solar time. Omit to compute with clock time. City-level precision; not the user's current location.",
         "lon": "Optional birthplace longitude; only used for true solar time. Omit to compute with clock time. City-level precision; not the user's current location.",
         "school": "BaZi school for the structure and useful-god sections. Leave unset for the Horosa default."
+      },
+      "confirm": {
+        "gender": "none: ask the user",
+        "timeAlg": "0 (true solar time; clock time when no place is given)",
+        "after23NewDay": "1 (the day changes at 23:00)",
+        "school": "the Horosa default"
       }
     },
     {
       "id": "ziwei_birth",
       "name": "horosa_cn_ziwei_birth",
       "title": "Ziwei Doushu chart / 紫微斗数",
-      "description": "Calculate a Ziwei Doushu birth chart with confirmed gender and school settings.",
+      "description": "Calculate a Ziwei Doushu birth chart with confirmed gender and school settings. Use this when the user asks for a Zi Wei Dou Shu (紫微斗数) chart.",
       "field_groups": [
         "moment",
         "gate"
@@ -445,13 +509,19 @@
       "descriptions": {
         "lat": "Optional birthplace latitude; only used for true solar time. Omit to compute with clock time. City-level precision; not the user's current location.",
         "lon": "Optional birthplace longitude; only used for true solar time. Omit to compute with clock time. City-level precision; not the user's current location."
+      },
+      "confirm": {
+        "gender": "none: ask the user",
+        "timeAlg": "the Horosa default (clock time when no place is given)",
+        "after23NewDay": "1 (the day changes at 23:00)",
+        "sihuaSchool": "the Horosa default (beipai)"
       }
     },
     {
       "id": "qimen",
       "name": "horosa_cn_qimen",
       "title": "Qimen Dunjia chart / 奇门遁甲",
-      "description": "Calculate a Qimen Dunjia chart for an explicit event date, time and timezone. It takes no place input: it uses the coarse location the client provides, or clock time when none is available.",
+      "description": "Calculate a Qimen Dunjia chart for an explicit event date, time and timezone. It takes no place input: it uses the coarse location the client provides, or clock time when none is available. Use this when the user asks a question to be judged with Qi Men Dun Jia (奇门遁甲).",
       "field_groups": [
         "moment",
         "gate"
@@ -464,13 +534,17 @@
       ],
       "required": [],
       "place": "client",
-      "place_fallback": "clock_time"
+      "place_fallback": "clock_time",
+      "confirm": {
+        "options": "the Horosa defaults (zhirun method, hour chart)",
+        "timeAlg": "0 (true solar time; clock time when no place is available)"
+      }
     },
     {
       "id": "liureng_gods",
       "name": "horosa_cn_liureng_gods",
       "title": "Da Liu Ren chart / 大六壬",
-      "description": "Calculate a Da Liu Ren event chart for an explicit date, time and timezone. A city-level place is optional and only affects true solar time and the day or night setting.",
+      "description": "Calculate a Da Liu Ren event chart for an explicit date, time and timezone. A city-level place is optional and only affects true solar time and the day or night setting. Use this when the user asks a question to be judged with Da Liu Ren (大六壬).",
       "field_groups": [
         "moment",
         "gate"
@@ -493,13 +567,17 @@
         "lat": "Optional latitude of the place of the question, city-level; only affects true solar time and day/night determination. Omit to compute with clock time.",
         "lon": "Optional longitude of the place of the question, city-level; only affects true solar time and day/night determination. Omit to compute with clock time."
       },
-      "client_hint": true
+      "client_hint": true,
+      "confirm": {
+        "guirengType": "the Horosa default",
+        "isDiurnal": "decided from the time"
+      }
     },
     {
       "id": "sixyao",
       "name": "horosa_cn_sixyao",
       "title": "Six-line divination / 六爻",
-      "description": "Calculate a Six-line chart. Without lines or a hexagram code the six lines are cast with true randomness (yarrow stalks by default, or three coins), as in the Horosa desktop app; castMethod time casts from the event time instead. The result's cast.replay holds the six lines; passing them back as lines reopens the same chart.",
+      "description": "Calculate a Six-line chart. Without lines or a hexagram code the six lines are cast with true randomness (yarrow stalks by default, or three coins), as in the Horosa desktop app; castMethod time casts from the event time instead. The result's cast.replay holds the six lines; passing them back as lines reopens the same chart. Use this when the user wants a Liu Yao / I Ching (六爻) divination for a question.",
       "field_groups": [
         "moment",
         "gate"
@@ -517,13 +595,17 @@
       ],
       "required": [],
       "place": "client",
-      "place_fallback": "clock_time"
+      "place_fallback": "clock_time",
+      "confirm": {
+        "liuyaoSettings": "the Horosa defaults",
+        "timeAlg": "0 (true solar time; clock time when no place is available)"
+      }
     },
     {
       "id": "xiaoliuren",
       "name": "horosa_cn_xiaoliuren",
       "title": "Xiao Liu Ren / 小六壬",
-      "description": "Calculate Xiao Liu Ren from three numbers the user supplies, or from an explicit event date, time and timezone. It takes no place input.",
+      "description": "Calculate Xiao Liu Ren from three numbers the user supplies, or from an explicit event date, time and timezone. It takes no place input. Use this when the user wants a quick Xiao Liu Ren (小六壬) answer.",
       "field_groups": [
         "moment",
         "gate"
@@ -542,13 +624,16 @@
       "place_fallback": "clock_time",
       "descriptions": {
         "school": "Xiao Liu Ren school. Leave unset for the Horosa default."
+      },
+      "confirm": {
+        "school": "main"
       }
     },
     {
       "id": "tarot",
       "name": "horosa_cn_tarot",
       "title": "Tarot reading / 塔罗",
-      "description": "Draw a Tarot spread. Without a seed the deck is shuffled with true randomness from the system random source, as in the Horosa desktop app. The result's cast.replay holds the full record; passing it back as seed reopens the same spread. A seed the user supplies gives a reproducible draw. It takes no place input. Never invent a seed.",
+      "description": "Draw a Tarot spread. Without a seed the deck is shuffled with true randomness from the system random source, as in the Horosa desktop app. The result's cast.replay holds the full record; passing it back as seed reopens the same spread. A seed the user supplies gives a reproducible draw. It takes no place input. Never invent a seed. Use this when the user wants a tarot reading.",
       "field_groups": [
         "moment",
         "gate"
@@ -565,13 +650,16 @@
       ],
       "required": [],
       "place": "none",
-      "place_fallback": "ignore"
+      "place_fallback": "ignore",
+      "confirm": {
+        "spread": "three cards (past, present, future)"
+      }
     },
     {
       "id": "nongli_time",
       "name": "horosa_cn_nongli_time",
       "title": "Chinese lunar calendar / 农历换算",
-      "description": "Convert an explicit date and time to the Chinese lunar calendar with a confirmed time convention.",
+      "description": "Convert an explicit date and time to the Chinese lunar calendar with a confirmed time convention. Use this when the user asks for the Chinese lunar date, stems and branches or double hour of a moment.",
       "field_groups": [
         "moment",
         "gate"
@@ -584,13 +672,18 @@
       ],
       "required": [],
       "place": "client",
-      "place_fallback": "clock_time"
+      "place_fallback": "clock_time",
+      "confirm": {
+        "timeAlg": "0 (true solar time; clock time when no place is available)",
+        "after23NewDay": "1 (the day changes at 23:00)",
+        "lateZiHourUseNextDay": "the Horosa default"
+      }
     },
     {
       "id": "huangli",
       "name": "horosa_cn_huangli",
       "title": "Chinese almanac / 黄历",
-      "description": "Read the Chinese almanac for one explicit calendar date and optional hour.",
+      "description": "Read the Chinese almanac for one explicit calendar date and optional hour. Use this when the user asks what a day is good or bad for in the Chinese almanac (黄历).",
       "field_groups": [
         "none",
         "gate"
@@ -600,13 +693,14 @@
         "hour"
       ],
       "required": [],
-      "place": "none"
+      "place": "none",
+      "confirm": {}
     },
     {
       "id": "jieqi_year",
       "name": "horosa_cn_jieqi_year",
       "title": "Yearly solar terms / 二十四节气",
-      "description": "Calculate the twenty-four solar terms for an explicit year, timezone and event location.",
+      "description": "Calculate the twenty-four solar terms for an explicit year, timezone and event location. Use this when the user asks when the 24 solar terms fall in a year.",
       "field_groups": [
         "none",
         "gate"
@@ -622,7 +716,131 @@
         "ad"
       ],
       "required": [],
-      "place": "user"
+      "place": "user",
+      "confirm": {}
+    },
+    {
+      "id": "jinkou",
+      "name": "horosa_cn_jinkou",
+      "title": "Jinkou Jue chart / 金口诀",
+      "description": "Calculate a Jinkou Jue (金口诀) chart for an explicit event date, time and timezone. A city-level place is optional and only affects true solar time; without it the chart uses clock time. Use this when the user asks a question to be judged with Jinkou Jue.",
+      "field_groups": [
+        "moment",
+        "gate"
+      ],
+      "fields": [
+        "after23NewDay",
+        "lateZiHourUseNextDay",
+        "diFen",
+        "guirengType",
+        "gender"
+      ],
+      "required": [],
+      "place": "user_optional",
+      "place_fallback": "clock_time",
+      "optional_fields": [
+        "lat",
+        "lon"
+      ],
+      "descriptions": {
+        "lat": "Optional latitude of the place of the question, city-level; only affects true solar time. Omit to compute with clock time.",
+        "lon": "Optional longitude of the place of the question, city-level; only affects true solar time. Omit to compute with clock time.",
+        "guirengType": "Nobleman method. Leave unset for the Jinkou Jue default (Liu Ren method).",
+        "gender": "Querent gender, 1 male or 0 female; affects nobleman selection and verdict lines. Optional."
+      },
+      "confirm": {
+        "diFen": "auto (the hour branch)",
+        "guirengType": "the Jinkou Jue default (Liu Ren method)"
+      }
+    },
+    {
+      "id": "taiyi",
+      "name": "horosa_cn_taiyi",
+      "title": "Taiyi Shenshu chart / 太乙神数",
+      "description": "Calculate a Taiyi Shenshu (太乙神数) chart for an explicit date, time and timezone with the Horosa defaults (hour Taiyi, Taiyi Tongzong epoch, clock-time casting). A city-level place is optional; without it the calculation uses clock time. Use this when the user asks for a Taiyi chart of a moment.",
+      "field_groups": [
+        "moment",
+        "gate"
+      ],
+      "fields": [
+        "gender"
+      ],
+      "required": [],
+      "place": "user_optional",
+      "place_fallback": "clock_time",
+      "optional_fields": [
+        "lat",
+        "lon"
+      ],
+      "descriptions": {
+        "lat": "Optional latitude of the place, city-level. Omit to compute with clock time.",
+        "lon": "Optional longitude of the place, city-level. Omit to compute with clock time.",
+        "gender": "Optional gender for the personal sections, 1 male or 0 female."
+      },
+      "confirm": {
+        "gender": "unset"
+      }
+    },
+    {
+      "id": "lingqi",
+      "name": "horosa_cn_lingqi",
+      "title": "Lingqi Jing oracle / 灵棋经",
+      "description": "Cast the Lingqi Jing (灵棋经) oracle: twelve pieces thrown in three layers give one of 64 figures with its verse, commentary and verdict. Without a seed the pieces are cast with true randomness; the result's cast.replay reopens the same figure. It takes no place input. It needs the user's question. Use this when the user wants a Lingqi Jing reading for a question.",
+      "field_groups": [
+        "moment",
+        "gate"
+      ],
+      "fields": [
+        "question",
+        "category",
+        "seed"
+      ],
+      "required": [
+        "question"
+      ],
+      "place": "none",
+      "place_fallback": "ignore",
+      "descriptions": {
+        "category": "Question category; it only labels the reading and never changes the figure: general (default), career, wealth, marriage, travel, lawsuit or home.",
+        "seed": "cast.replay.seed from an earlier result to reopen that figure, or a number the user supplies. Never invent one. Without a seed the pieces are cast with true randomness."
+      },
+      "confirm": {}
+    },
+    {
+      "id": "heluo",
+      "name": "horosa_cn_heluo",
+      "title": "Heluo Lishu / 河洛理数",
+      "description": "Calculate Heluo Lishu (河洛理数) for a birth date, time and timezone: the innate and acquired hexagrams, the life chapters and the major and yearly periods. A birthplace longitude is optional and only affects true solar time; without it the calculation uses clock time. Use this when the user asks for Heluo Lishu of a birth.",
+      "field_groups": [
+        "gate"
+      ],
+      "fields": [
+        "date",
+        "time",
+        "zone",
+        "gender",
+        "timeAlg",
+        "after23NewDay",
+        "lateZiHourUseNextDay",
+        "quHuaGong"
+      ],
+      "required": [
+        "zone"
+      ],
+      "place": "user_optional",
+      "place_fallback": "clock_time",
+      "optional_fields": [
+        "lon"
+      ],
+      "descriptions": {
+        "lon": "Optional birthplace longitude, city-level; only used for true solar time. Omit to compute with clock time. Not the user's current location.",
+        "quHuaGong": "Transformation rule for births in the earth periods before the four seasonal starts: tuWangKunGen (default) or siFangBoOnly."
+      },
+      "confirm": {
+        "gender": "none: ask the user",
+        "timeAlg": "0 (true solar time; clock time when no longitude is given)",
+        "quHuaGong": "tuWangKunGen"
+      }
     }
   ],
   "nested_inputs": {
@@ -886,6 +1104,25 @@
         "time"
       ],
       "description": "How to cast when no lines or hexagram code are given: yarrow stalks (default) or three coins, both truly random, or time to cast from the event time."
+    },
+    "lingqi.category": {
+      "type": "string",
+      "enum": [
+        "general",
+        "career",
+        "wealth",
+        "marriage",
+        "travel",
+        "lawsuit",
+        "home"
+      ]
+    },
+    "heluo.quHuaGong": {
+      "type": "string",
+      "enum": [
+        "tuWangKunGen",
+        "siFangBoOnly"
+      ]
     }
   },
   "forbidden_input_keys": [
@@ -1078,5 +1315,10 @@
     "纬度：",
     "地点：",
     "真太阳时："
-  ]
+  ],
+  "place_lookup": {
+    "name": "horosa_place_search",
+    "title": "Place lookup / 地名查询",
+    "description": "Look up a place name (Chinese, pinyin or English) in Horosa's offline city library and return city-level coordinates and the UTC offset in force on the given date, including daylight saving and historical changes. Use this before any calculation that needs a birthplace or event place, instead of guessing coordinates or offsets. It never uses the user's current location. If the result is ambiguous or not found, ask the user."
+  }
 }

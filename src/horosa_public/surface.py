@@ -31,9 +31,9 @@ from horosa_skill.surfaces.mcp_schema import portable_property
 _FIELD_DESCRIPTIONS = {
     "date": "Birth or event calendar date, YYYY-MM-DD; explicitly provided by the user.",
     "time": "Birth or event local time, HH:mm:ss; explicitly provided by the user.",
-    "zone": "Timezone of that birth or event, as a UTC offset or IANA timezone.",
-    "lat": "Latitude of the chart subject's birthplace or specified event place. City-level precision suffices; not the user's current location.",
-    "lon": "Longitude of the chart subject's birthplace or specified event place. City-level precision suffices; not the user's current location.",
+    "zone": "Timezone of that birth or event, as a UTC offset or IANA timezone. For a place name, use the offset horosa_place_search gives for that date (it handles daylight saving).",
+    "lat": "Latitude of the chart subject's birthplace or specified event place. City-level precision suffices; not the user's current location. For a place name, take it from horosa_place_search.",
+    "lon": "Longitude of the chart subject's birthplace or specified event place. City-level precision suffices; not the user's current location. For a place name, take it from horosa_place_search.",
     "dirLat": "Latitude of the specified target event place, at city-level precision; not the user's current location.",
     "dirLon": "Longitude of the specified target event place, at city-level precision; not the user's current location.",
     "dirZone": "Timezone at the specified target event place and date.",
@@ -106,6 +106,8 @@ _FIELD_DESCRIPTIONS = {
     "yue": "Monthly general (Yue Jiang) setting. Leave unset for the Horosa default.",
     "zodiacBoundary": "Year boundary for the zodiac animal: lichun (default) or lunar. Changes only the zodiac line in the chart information.",
     "seed": "Optional seed the user supplies, or cast.replay.seed from an earlier result to reopen that spread. Never invent one. Without a seed the deck is shuffled with true randomness.",
+    "diFen": "Ground branch (di fen): one of the twelve earthly branches, written as its Chinese character. Leave unset to use the hour branch.",
+    "quHuaGong": "Transformation rule for births in the earth periods: tuWangKunGen (default) or siFangBoOnly.",
     "nums": "Three positive numbers the user supplies. Omit them only when the event date, time and timezone are given.",
     "inner": "First subject's explicit birth data; no names or current location.",
     "outer": "Second subject's explicit birth data; no names or current location.",
@@ -161,7 +163,12 @@ def validate_public_contract(contract: dict[str, Any]) -> None:
             raise _invalid()
         if item.get("place") in {"client", "none"} and {"lat", "lon"} & (fields | optional):
             raise _invalid()
-        if item.get("place") == "user_optional" and optional != {"lat", "lon"}:
+        # Heluo Lishu takes only a longitude (true solar time); every other optional place is a lat/lon pair.
+        if item.get("place") == "user_optional" and optional != {"lat", "lon"} and not (
+                optional == {"lon"} and "lat" not in TOOL_DEFINITIONS[tool_id].input_model.model_fields):
+            raise _invalid()
+        # Settings the gate asks about must be inputs of the same tool (0.2.0).
+        if not isinstance(item.get("confirm"), dict) or not set(item["confirm"]) <= fields:
             raise _invalid()
         if item.get("place_fallback") is not None and item["place_fallback"] not in contract.get("place_fallbacks", {}):
             raise _invalid()
@@ -171,6 +178,9 @@ def validate_public_contract(contract: dict[str, Any]) -> None:
         ids.add(tool_id)
     guidance = contract.get("guidance", {})
     if guidance.get("name") != "horosa_agent_guidance" or guidance["name"] in names:
+        raise _invalid()
+    lookup = contract.get("place_lookup", {})
+    if lookup.get("name") != "horosa_place_search" or lookup["name"] in names or not 1 <= len(lookup.get("description", "")) <= 1024:
         raise _invalid()
     limits = contract.get("limits", {})
     for key in ("max_request_body_bytes", "max_output_bytes", "timeout_seconds", "max_concurrent_tools", "max_text_chars", "max_seed_chars", "max_array_items", "max_depth", "ephemeris_max_days"):
@@ -190,7 +200,7 @@ def public_tools() -> dict[str, dict[str, Any]]:
 
 def public_tool_names() -> set[str]:
     contract = load_public_surface()
-    return {item["name"] for item in contract["tools"]} | {contract["guidance"]["name"]}
+    return {item["name"] for item in contract["tools"]} | {contract["guidance"]["name"], contract["place_lookup"]["name"]}
 
 
 def _public_fields(tool_id: str) -> list[str]:
@@ -495,9 +505,12 @@ _CONFIRM = (
 
 def _field_hints(tool_id: str, fields: list[str]) -> str:
     """`field — what it is` for each named field, from the published input schema (static text, never user values)."""
-    if tool_id not in public_tools():
+    if tool_id == "place":
+        properties = PLACE_LOOKUP_SCHEMA["properties"]
+    elif tool_id not in public_tools():
         return ", ".join(fields)
-    properties = public_input_schema(tool_id)["properties"]
+    else:
+        properties = public_input_schema(tool_id)["properties"]
     return "; ".join(f"{field} — {properties.get(field, {}).get('description', '').rstrip('。. ')}".rstrip(" —") for field in fields)
 
 
@@ -509,14 +522,17 @@ def validation_error(tool_id: str, details: Any) -> PublicResult:
     details = details if isinstance(details, dict) else {}
     names = [item.get("field") if isinstance(item, dict) else item for item in details.get("fields") or []]
     recovery = details.get("agent_recovery") if isinstance(details.get("agent_recovery"), dict) else {}
+    # 0.2.0: the skill's own gate names facts a confirmation cannot stand in for (gender for BaZi, Zi Wei, Heluo).
+    for item in recovery.get("ask_if_missing") or []:
+        if isinstance(item, dict) and isinstance(item.get("field"), str):
+            names.extend(part.strip() for part in item["field"].split("/"))
     ask = details.get("missing") is True or recovery.get("must_ask_user") is True
-    return invalid_input_error(tool_id, [name for name in names if isinstance(name, str)], missing=ask)
+    return invalid_input_error(tool_id, list(dict.fromkeys(name for name in names if isinstance(name, str))), missing=ask)
 
 
 def invalid_input_error(tool_id: str, fields: list[str] | None, *, missing: bool) -> PublicResult:
     """An input error that says which fields, and whether to ask the user or just fix the format (0.1.10)."""
-    items = public_tools()
-    safe = [field for field in (fields or []) if field in (_public_fields(tool_id) if tool_id in items else ["tool_name"])]
+    safe = [field for field in (fields or []) if field in _tool_name_and_fields(tool_id)[1]]
     if not safe:
         return public_error(tool_id, fields=fields)
     hints = _field_hints(tool_id, safe)
@@ -530,10 +546,18 @@ def invalid_input_error(tool_id: str, fields: list[str] | None, *, missing: bool
     return public_error(tool_id, fields=safe, must_ask_user=missing, prompt=prompt)
 
 
-def public_error(tool_id: str, code: str = "tool.public_invalid_payload", *, fields: list[str] | None = None, must_ask_user: bool = True, prompt: str | None = None) -> PublicResult:
+def _tool_name_and_fields(tool_id: str) -> tuple[str, list[str]]:
     items = public_tools()
-    tool_name = items[tool_id]["name"] if tool_id in items else load_public_surface()["guidance"]["name"]
-    safe_fields = [field for field in (fields or []) if field in (_public_fields(tool_id) if tool_id in items else ["tool_name"])]
+    if tool_id in items:
+        return items[tool_id]["name"], _public_fields(tool_id)
+    if tool_id == "place":
+        return load_public_surface()["place_lookup"]["name"], list(PLACE_LOOKUP_SCHEMA["properties"])
+    return load_public_surface()["guidance"]["name"], ["tool_name"]
+
+
+def public_error(tool_id: str, code: str = "tool.public_invalid_payload", *, fields: list[str] | None = None, must_ask_user: bool = True, prompt: str | None = None) -> PublicResult:
+    tool_name, allowed = _tool_name_and_fields(tool_id)
+    safe_fields = [field for field in (fields or []) if field in allowed]
     if code == "agent_guidance.required":
         message = "需要用户确认设置。 / User confirmation is required."
     elif code == "tool.public_timeout":
@@ -542,6 +566,8 @@ def public_error(tool_id: str, code: str = "tool.public_invalid_payload", *, fie
         message = "公共计算暂不可用，请稍后重试。 / Public calculation is temporarily unavailable; retry later."
     elif code == "tool.public_invalid_payload":
         message = "公共参数无效或不完整。 / Public input is invalid or incomplete."
+    elif code == "place.not_found":
+        message = "城市库里没有找到这个地名。 / The place was not found in the city library."
     elif code == "public.location_unavailable":
         message = ("此盘按提问时所在地起盘，公共版只从客户端的粗略位置获取，当前未提供。 / "
                    "This chart is cast for the place of the question; the public version obtains it only from the client's coarse location hint, which was not provided.")
@@ -551,15 +577,33 @@ def public_error(tool_id: str, code: str = "tool.public_invalid_payload", *, fie
         message = "计算未完成，请核对参数后重试。 / Calculation did not complete; check the inputs before retrying."
     return PublicResult(ok=False, tool=tool_name, error=PublicError(
         code=code, message=message,
-        agent_recovery=PublicRecovery(must_ask_user=must_ask_user, prompt_to_user=prompt or (_CONFIRM if must_ask_user else "请稍后重试同一请求。 / Retry the same request later."), fields=safe_fields),
+        agent_recovery=PublicRecovery(must_ask_user=must_ask_user, prompt_to_user=prompt or (_CONFIRM if must_ask_user else "请稍后重试同一请求。 / Retry the same request later."), fields=safe_fields,
+                                      # 0.2.0: no confirmation flag is asked of tools with nothing to confirm.
+                                      retry_requires_one_of=["agent_confirmed_settings", "defaults_accepted"] if tool_id in public_tools() and public_tools()[tool_id]["confirm"] else []),
     ))
+
+
+def confirm_prompt(tool_id: str) -> str:
+    """What to ask before a gated calculation: each result-changing setting with its Horosa default (0.2.0)."""
+    confirm = public_tools()[tool_id]["confirm"]
+    properties = public_input_schema(tool_id)["properties"]
+    listed = "; ".join(f"{field} — {properties[field]['description'].rstrip('。. ')} (default: {default})" for field, default in confirm.items())
+    return ("计算前就下列设置问用户一次并给出默认值；用户选定后带所选值与 agent_confirmed_settings=true 再调用，接受默认则带 "
+            "defaults_accepted=true；没有用户的回答不要自己设这两个标记。 / "
+            f"Before calculating, ask the user once about these settings, offering the default for each: {listed}. "
+            "Then call again with their choices and agent_confirmed_settings=true, or with defaults_accepted=true if they accept the defaults. "
+            "Never set either flag without the user's answer.")
 
 
 def public_preflight(tool_id: str, payload: dict[str, Any]) -> PublicResult | None:
     # Deliberately cannot be disabled through HOROSA_CLARIFY or loosened by coercing a string to true.
     if payload.get("agent_confirmed_settings") is True or payload.get("defaults_accepted") is True:
         return None
-    return public_error(tool_id, "agent_guidance.required", fields=[key for key in public_input_schema(tool_id).get("required", []) if key not in payload])
+    # 0.2.0: a tool with no result-changing setting to confirm (almanac, solar terms, Lingqi) runs straight away.
+    if not public_tools()[tool_id]["confirm"]:
+        return None
+    missing = [key for key in public_input_schema(tool_id).get("required", []) if key not in payload]
+    return public_error(tool_id, "agent_guidance.required", fields=[*public_tools()[tool_id]["confirm"], *missing], prompt=confirm_prompt(tool_id))
 
 
 def public_guidance(tool_name: str) -> PublicResult:
@@ -570,7 +614,7 @@ def public_guidance(tool_name: str) -> PublicResult:
     return PublicResult(ok=True, tool=load_public_surface()["guidance"]["name"], guidance=PublicGuidance(
         tool=tool_name,
         fields=[PublicField(field=key, description=value["description"], required=key in schema.get("required", [])) for key, value in schema["properties"].items()],
-        instruction=_CONFIRM,
+        instruction=confirm_prompt(match["id"]) if match["confirm"] else "这个工具没有需要确认的设置，给齐必填信息即可调用。 / This tool has no settings to confirm; call it once the required information is given.",
     ))
 
 
@@ -689,6 +733,19 @@ def _strip_place_echo(text: str) -> str:
     return "\n".join(line for line in text.split("\n") if not line.strip().startswith(prefixes))
 
 
+_UNUSED_ARGUMENTS = "These arguments are not parameters of this technique"
+_INTERNAL_ALIASES = {"gpsLat", "gpsLon"}
+
+
+def _alias_only_warning(item: Any) -> bool:
+    """0.2.0: the skill's normalizer adds gpsLat/gpsLon to every place, and a technique that reads only `lon` (Heluo) then
+    reports them as unused. The public layer sent neither; that note says nothing about the result, so it is not surfaced."""
+    if not isinstance(item, str) or _UNUSED_ARGUMENTS not in item:
+        return False
+    names = set(re.findall(r"`([A-Za-z0-9_]+)`", item))
+    return bool(names) and names <= _INTERNAL_ALIASES
+
+
 def render_public_result(tool_id: str, envelope: Any, *, place_synthesized: bool = False, extra_warnings: list[str] | tuple[str, ...] = ()) -> PublicResult:
     raw = envelope.model_dump(mode="json") if isinstance(envelope, BaseModel) else envelope
     if not isinstance(raw, dict):
@@ -729,7 +786,7 @@ def render_public_result(tool_id: str, envelope: Any, *, place_synthesized: bool
         if text:
             sections.append(PublicSection(title=title, text=text))
     warnings: list[str] = list(extra_warnings)
-    if raw.get("warnings"):
+    if any(not _alias_only_warning(item) for item in raw.get("warnings") or []):
         warnings.append("引擎报告了计算警告；请谨慎使用可能不完整的结果。 / The engine reported calculation warnings; the result may be incomplete.")
     if filtered:
         warnings.append("公共版本已省略不适合一般受众的判读内容。 / Interpretive content unsuitable for a general audience was omitted.")
@@ -879,11 +936,13 @@ def resolve_place(tool_id: str, clean: dict[str, Any], client_location: Any = No
                 changed = changed or changed_nested
                 result.injected[party] = nested
     elif policy == "user_optional":
-        if clean.get("lat") not in (None, "") and clean.get("lon") not in (None, ""):
+        keys = item.get("optional_fields", ["lat", "lon"])
+        given = [key for key in keys if clean.get(key) not in (None, "")]
+        if len(given) == len(keys):
             top, changed = _rounded_pair(clean, "lat", "lon")
-            result.injected.update({"lat": top["lat"], "lon": top["lon"]})
-        elif clean.get("lat") not in (None, "") or clean.get("lon") not in (None, ""):
-            raise _invalid(["lat", "lon"])
+            result.injected.update({key: top[key] for key in keys})
+        elif given:
+            raise _invalid(list(keys))
         else:
             _apply_fallback(tool_id, clean, result, fallback, client_location)
     elif policy == "client":
@@ -910,17 +969,91 @@ def _apply_fallback(tool_id: str, clean: dict[str, Any], result: PlaceResolution
                                             "Tell the user that this chart needs the city-level place of the question and that the public version can only obtain it from the client's coarse location hint, which was not provided. Do not ask the user for coordinates."))
         return
     if fallback == "clock_time":
-        _synthesize(clean, result, force_clock_time=True, warn=True)
+        _synthesize(clean, result, force_clock_time=True, warn=True, keys=item.get("optional_fields", ["lat", "lon"]))
         return
     if fallback == "ignore":
         _synthesize(clean, result, force_clock_time=False, warn=False)
 
 
-def _synthesize(clean: dict[str, Any], result: PlaceResolution, *, force_clock_time: bool, warn: bool) -> None:
+def _synthesize(clean: dict[str, Any], result: PlaceResolution, *, force_clock_time: bool, warn: bool, keys: list[str] | tuple[str, ...] = ("lat", "lon")) -> None:
     meridian = zone_meridian(clean.get("zone"), clean.get("date"), clean.get("time"))
-    result.injected.update({"lat": f"{0.0:.{PLACE_DECIMALS}f}", "lon": f"{meridian:.{PLACE_DECIMALS}f}"})
+    synthetic = {"lat": f"{0.0:.{PLACE_DECIMALS}f}", "lon": f"{meridian:.{PLACE_DECIMALS}f}"}
+    result.injected.update({key: synthetic[key] for key in keys})
     result.synthesized = True
     if force_clock_time:
         result.injected["timeAlg"] = 1
     if warn:
         result.warnings.append(WARN_CLOCK_TIME)
+
+
+# --- Place lookup (0.2.0) ---------------------------------------------------------------------
+
+PLACE_LOOKUP_SCHEMA: dict[str, Any] = {
+    "type": "object", "additionalProperties": False, "required": ["query"],
+    "properties": {
+        "query": {"type": "string", "minLength": 1, "maxLength": 128,
+                  "description": "Place name the user gave for a birthplace or event place: city, district or country, in Chinese, pinyin or English. Never the user's current location."},
+        "date": {"type": "string", "maxLength": 16, "description": "Birth or event date, YYYY-MM-DD, so the UTC offset is the one in force that day (daylight saving, historical zones). Defaults to today."},
+        "time": {"type": "string", "maxLength": 8, "description": "Optional local time, HH:mm, only needed on a daylight-saving changeover day."},
+    },
+}
+_PLACE_DATE = re.compile(r"^-?\d{1,4}-\d{2}-\d{2}$")
+_PLACE_TIME = re.compile(r"^\d{2}:\d{2}(:\d{2})?$")
+
+
+def validate_place_lookup(arguments: Any) -> dict[str, str]:
+    """Raw boundary for horosa_place_search: only query/date/time, bounded strings, no values echoed in errors."""
+    if not isinstance(arguments, dict) or set(arguments) - set(PLACE_LOOKUP_SCHEMA["properties"]):
+        raise _invalid()
+    clean = {key: value for key, value in arguments.items() if value is not None}
+    _bounded_shape(clean)
+    if not isinstance(clean.get("query"), str) or not clean["query"].strip():
+        raise _invalid(["query"], missing=True)
+    bad = [key for key, pattern in (("date", _PLACE_DATE), ("time", _PLACE_TIME))
+           if key in clean and (not isinstance(clean[key], str) or not pattern.match(clean[key].strip()))]
+    if bad or len(clean["query"]) > 128:
+        raise _invalid(bad or ["query"])
+    return {key: value.strip() for key, value in clean.items()}
+
+
+def _place_line(candidate: Any) -> str | None:
+    if not isinstance(candidate, dict):
+        return None
+    lat, lon = city_level(candidate.get("gpsLat"), "lat"), city_level(candidate.get("gpsLon"), "lon")
+    if lat is None or lon is None:
+        return None
+    # State / province and parents keep same-named places apart (ten Springfields differ only by state).
+    sub = candidate.get("subdivision") if isinstance(candidate.get("subdivision"), dict) else {}
+    where = [item for item in (candidate.get("where") or []) if isinstance(item, str)][:3]
+    names = [_clean_text(value, limit=80) for value in (candidate.get("name"), sub.get("en"), sub.get("name"), *where, candidate.get("region"), candidate.get("en"))]
+    label = " · ".join(dict.fromkeys(name for name in names if name))
+    zone = _clean_text(candidate.get("zone"), limit=16)
+    iana = _clean_text(candidate.get("iana"), limit=64)
+    return f"{label}: lat={lat}, lon={lon}, zone={zone}" + (f" ({iana})" if iana else "")
+
+
+def render_place_result(raw: Any) -> PublicResult:
+    """City-level coordinates and the offset in force on the date; ambiguity is handed back to the user, never resolved here."""
+    name = load_public_surface()["place_lookup"]["name"]
+    if not isinstance(raw, dict):
+        return public_error("place", "tool.public_failed", must_ask_user=False)
+    on_date = _clean_text(raw.get("date"), limit=16)
+    if raw.get("resolved") is True:
+        line = _place_line(raw.get("match"))
+        if line is None:
+            return public_error("place", "tool.public_failed", must_ask_user=False)
+        text = (f"{line}\n日期 / Date: {on_date}\n"
+                "把 lat、lon、zone 原样用于这个日期的计算。 / Use this lat, lon and zone as given for a calculation on this date.")
+        return PublicResult(ok=True, tool=name, sections=[PublicSection(title="地点 / Place", text=text)],
+                            warnings=["坐标为城市级（0.01°）。 / Coordinates are city-level (0.01°)."])
+    lines = [line for line in (_place_line(item) for item in (raw.get("candidates") or [])[:10]) if line]
+    if lines:
+        return PublicResult(ok=True, tool=name, sections=[PublicSection(title="候选地点 / Candidate places", text="\n".join(f"- {line}" for line in lines) + f"\n日期 / Date: {on_date}")],
+                            warnings=["地名不唯一：请用户从候选里选一个，不要自己选。 / The name is ambiguous: ask the user to pick one candidate; do not choose yourself."])
+    suggestions = [line for line in (_place_line(item) for item in (raw.get("suggestions") or [])[:5]) if line]
+    prompt = ("城市库里找不到这个地名：请用户给出更具体的城市写法，或直接给经纬度与时区。 / "
+              "This place is not in the city library: ask the user for a more specific city name, or for coordinates and a timezone.")
+    if suggestions:
+        prompt += " 可能是 / Possibly: " + "; ".join(suggestions)
+    return public_error("place", "place.not_found", fields=["query"], must_ask_user=True, prompt=prompt)
+

@@ -65,9 +65,9 @@ def test_place_policies_partition_the_tools():
     by_policy = {}
     for tool_id, item in public_tools().items():
         by_policy.setdefault(item["place"], set()).add(tool_id)
-    assert by_policy["none"] == {"tarot", "huangli"}
+    assert by_policy["none"] == {"tarot", "huangli", "lingqi"}
     assert by_policy["client"] == {"qimen", "sixyao", "xiaoliuren", "nongli_time", "horary"}
-    assert by_policy["user_optional"] == {"bazi_birth", "ziwei_birth", "liureng_gods"}
+    assert by_policy["user_optional"] == {"bazi_birth", "ziwei_birth", "liureng_gods", "jinkou", "taiyi", "heluo"}
     assert by_policy["user"] == {"chart", "relative", "india_chart", "guolao_chart", "election", "solarreturn", "lunarreturn",
                                  "profection", "firdaria", "prog", "solararc", "ephemeris", "jieqi_year"}
 
@@ -79,8 +79,11 @@ def test_schemas_expose_place_fields_only_where_the_policy_allows():
         if item["place"] in {"client", "none"}:
             assert not {"lat", "lon", "dirLat", "dirLon"} & props, tool_id
         elif item["place"] == "user_optional":
-            assert {"lat", "lon"} <= props and not {"lat", "lon"} & required, tool_id
-            assert "Omit" in schema["properties"]["lat"]["description"]
+            keys = set(item.get("optional_fields", []))
+            assert keys <= props and not keys & required, tool_id
+            assert all("Omit" in schema["properties"][key]["description"] for key in keys), tool_id
+            # 0.2.0: only Heluo, whose engine has no latitude at all, takes a bare longitude.
+            assert keys == {"lat", "lon"} or (tool_id == "heluo" and keys == {"lon"} and "lat" not in props), tool_id
         elif tool_id != "relative":
             assert {"lat", "lon"} <= required, tool_id
     for tool_id in ("solarreturn", "lunarreturn", "profection", "prog", "solararc"):

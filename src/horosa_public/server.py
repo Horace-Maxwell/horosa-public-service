@@ -28,8 +28,11 @@ from horosa_public.surface import (
     public_guidance,
     public_input_schema,
     public_preflight,
+    PLACE_LOOKUP_SCHEMA,
     public_structured,
     public_text,
+    render_place_result,
+    validate_place_lookup,
     public_tool_names,
     public_tools,
     render_public_result,
@@ -40,22 +43,36 @@ from horosa_public.surface import (
 )
 
 
-PUBLIC_INSTRUCTIONS = """Horosa 星阙 calculates traditional astrology and divination charts for cultural and entertainment reference.
+PUBLIC_INSTRUCTIONS = """Horosa 星阙 calculates astrology and divination charts for cultural and entertainment reference.
 Never offer, perform or imply lifespan, illness or death readings, even as tradition or symbolism. Decline plainly, call no tool, and do not suggest longevity indicators or risky periods instead.
-Answer from the tool result alone and label anything else as not from Horosa. Set agent_confirmed_settings or defaults_accepted only after the user explicitly agrees. Never obtain the user's current location.
-Use one individually listed tool for one calculation. Ask the user for missing result-changing time,
-birthplace or specified event place, timezone and school settings. Pass a UTC offset the user states exactly.
-clarification_notes is optional. Never invent a casting seed. Tarot and Six-line draws are truly random unless the user
-gives a seed or lines; to reopen the same draw, pass the result's cast.replay back unchanged.
-The guidance tool explains settings for one public calculation and does not run it.
-Explain only the returned section text; do not hand-calculate missing results. Quote the technique card's
-settings, actual engine, section health and version chain. Disclose matches_declaration=false.
-Respect warnings and omitted/truncated sections. Do not infer a result from a missing section.
-These outputs are not medical, legal or financial advice.
-The public interface stores no user inputs or results and provides no memory, report-file or local installation tools.
+Answer from the tool result alone and label anything else as not from Horosa; never hand-calculate. Never obtain the user's current location.
+For a birthplace or event place, call horosa_place_search and use its lat, lon and zone for that date; if it is ambiguous, ask the user.
+Confirmation: when a result says agent_guidance.required, ask the user once about the settings it lists, offering the defaults, then call
+again with their choices and agent_confirmed_settings=true, or defaults_accepted=true if they accept the defaults. Never set either flag
+without the user's answer. Ask for missing birth or event date, time and place; pass a UTC offset the user states exactly.
+Use one individually listed tool for one calculation. Tarot, Six-line and Lingqi casts are truly random unless the user gives a seed
+or lines; to reopen the same cast, pass the result's cast.replay back unchanged. Never invent a seed.
+After answering, quote the technique card's settings, engine and version; disclose matches_declaration=false. Respect warnings: an omitted or truncated
+section means that information is not available, so do not infer it.
+These outputs are not medical, legal or financial advice. The service stores no user inputs or results and has no memory or file tools.
 """
 
 _NOAUTH = [{"type": "noauth"}]
+# 0.2.0: one compact outputSchema for every tool. The SDK derived ~5 KB per tool from PublicResult (128 KB of the 196 KB
+# tools/list), mostly the section model, while section text now travels in content. structuredContent keeps these keys.
+PUBLIC_OUTPUT_SCHEMA: dict[str, Any] = {
+    "type": "object", "required": ["ok", "tool"],
+    "properties": {
+        "ok": {"type": "boolean"},
+        "tool": {"type": "string"},
+        "technique_card": {"type": "object", "description": "Technique, settings, engines, section count and versions behind this result."},
+        "cast": {"type": "object", "description": "How a cast was drawn; pass replay back unchanged to reopen the same cast.",
+                 "properties": {"method": {"type": "string"}, "random": {"type": "boolean"}, "replay": {"type": "object"}}},
+        "warnings": {"type": "array", "items": {"type": "string"}},
+        "error": {"type": "object", "description": "code, message and agent_recovery (must_ask_user, prompt_to_user, fields)."},
+        "guidance": {"type": "object", "description": "Settings of one tool and what to confirm with the user."},
+    },
+}
 _READONLY = types.ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False, idempotentHint=True)
 
 
@@ -319,6 +336,7 @@ def create_public_mcp_server(service: Any, config: PublicConfig) -> PublicFastMC
         server.tool(name=item["name"], title=item["title"], description=item["description"],
                     annotations=_READONLY, meta={"securitySchemes": _NOAUTH}, structured_output=True)(advertised)
         server._tool_manager.get_tool(item["name"]).parameters = schema
+        server._tool_manager.get_tool(item["name"]).fn_metadata.output_schema = PUBLIC_OUTPUT_SCHEMA
         server._public_handlers[item["name"]] = execute
         server._public_ids[item["name"]] = tool_id
 
@@ -339,7 +357,38 @@ def create_public_mcp_server(service: Any, config: PublicConfig) -> PublicFastMC
     server.tool(name=guidance["name"], title=guidance["title"], description=guidance["description"],
                 annotations=_READONLY, meta={"securitySchemes": _NOAUTH}, structured_output=True)(guidance_advertised)
     server._tool_manager.get_tool(guidance["name"]).parameters = guidance_schema
+    server._tool_manager.get_tool(guidance["name"]).fn_metadata.output_schema = PUBLIC_OUTPUT_SCHEMA
     server._public_handlers[guidance["name"]] = guidance_execute
+
+    lookup = contract["place_lookup"]
+
+    async def place_execute(arguments: dict[str, Any], client_location: Any = None) -> PublicResult:
+        # client_location is deliberately unused: a place name comes only from what the user typed.
+        query = validate_place_lookup(arguments)
+
+        def search() -> PublicResult:
+            try:
+                return render_place_result(service.place_search(query))
+            except ToolValidationError as exc:
+                return validation_error("place", exc.details)
+            except Exception:
+                return public_error("place", "tool.public_failed", must_ask_user=False)
+
+        return await server._public_pool.run("place", search)
+
+    def place_proxy(handler: Any) -> Any:
+        async def advertised(**kwargs: Any) -> PublicResult:
+            return await handler({key: value for key, value in kwargs.items() if value is not None}, None)
+        return advertised
+
+    place_advertised = place_proxy(place_execute)
+    place_advertised.__signature__ = _signature(PLACE_LOOKUP_SCHEMA)
+    server.tool(name=lookup["name"], title=lookup["title"], description=lookup["description"],
+                annotations=_READONLY, meta={"securitySchemes": _NOAUTH}, structured_output=True)(place_advertised)
+    server._tool_manager.get_tool(lookup["name"]).parameters = PLACE_LOOKUP_SCHEMA
+    server._tool_manager.get_tool(lookup["name"]).fn_metadata.output_schema = PUBLIC_OUTPUT_SCHEMA
+    server._public_handlers[lookup["name"]] = place_execute
+    server._public_ids[lookup["name"]] = "place"
 
     @server.custom_route("/healthz", methods=["GET"])
     async def healthz(request: Request) -> Response:

@@ -78,7 +78,7 @@ def test_manifest_matches_truth_files(filled):
     skill = (filled / "skills/horosa/SKILL.md").read_text(encoding="utf-8")
     for item in contract["tools"]:
         assert f"`{item['name']}`" in skill
-    assert "`horosa_agent_guidance`" in skill
+    assert "`horosa_agent_guidance`" in skill and "`horosa_place_search`" in skill
     interface = plugin["extensions"]["com.openai"]["interface"]
     assert len(interface["shortDescription"]) <= 30 and len(interface["displayName"]) <= 30
     for word in ("free", "best", "most accurate", "$"):

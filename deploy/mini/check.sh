@@ -9,4 +9,4 @@ TOOLS=$(curl -fsS -X POST "http://127.0.0.1:${PORT}/mcp" \
   -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -H 'MCP-Protocol-Version: 2025-11-25' \
   --data '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' 2>/dev/null \
   | python3 -c 'import json,sys; d=json.load(sys.stdin); print(len(d["result"]["tools"]))' 2>/dev/null || echo "?")
-echo "tools:     ${TOOLS} (expected 24)"
+echo "tools:     ${TOOLS} (expected 29)"

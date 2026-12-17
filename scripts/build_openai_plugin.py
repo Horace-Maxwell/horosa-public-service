@@ -46,7 +46,7 @@ def _square_svg(path: Path) -> None:
 
 def public_tool_names() -> set[str]:
     contract = json.loads((PROJECT / "src/horosa_public/contracts/public_surface.json").read_text(encoding="utf-8"))
-    return {item["name"] for item in contract["tools"]} | {contract["guidance"]["name"]}
+    return {item["name"] for item in contract["tools"]} | {contract["guidance"]["name"], contract["place_lookup"]["name"]}
 
 
 def verify(source: Path, *, allow_draft_cases: bool = False) -> dict:

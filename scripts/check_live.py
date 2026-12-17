@@ -25,11 +25,12 @@ SLOW_SECONDS = 30.0
 
 
 def CALCULATIONS() -> list[tuple[str, str, dict]]:
-    """(label, tool, arguments): one Java-backed and one Node-backed calculation, fixed public inputs only."""
+    """(label, tool, arguments): one Java-backed and one Node-backed calculation and the offline place lookup, fixed public inputs only."""
     return [
         ("huangli", "horosa_cn_huangli", {"date": time.strftime("%Y-%m-%d", time.gmtime()), "defaults_accepted": True}),
         ("bazi", "horosa_cn_bazi_birth", {"date": "1990-05-17", "time": "08:30:00", "zone": "+08:00", "gender": 1,
                                           "timeAlg": 1, "defaults_accepted": True}),
+        ("place", "horosa_place_search", {"query": "上海", "date": "1990-05-17"}),
     ]
 
 
