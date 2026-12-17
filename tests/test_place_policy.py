@@ -240,12 +240,17 @@ def test_horary_without_hint_is_a_safe_error_and_runs_nothing(server):
     assert not call(server, "horary", {**MOMENT, "defaults_accepted": True}, hint=HINT).is_error
 
 
-def test_place_arguments_are_rejected_for_client_and_none_tools(server):
+def test_place_arguments_on_client_and_none_tools_are_discarded_unused(server):
+    # 0.2.2: ChatGPT adds coordinates to tarot and similar tools; refusing the call failed the user for nothing.
+    # The coordinates still never reach an engine, and the result says they were discarded.
     srv, service = server
     for tool_id in ("qimen", "tarot", "nongli_time"):
         result = call(server, tool_id, {**BIRTH, "defaults_accepted": True})
-        assert result.is_error and result.structured_content["error"]["code"] == "tool.public_invalid_payload"
-    assert not service.calls
+        assert not result.is_error and result.structured_content["ok"] is True, tool_id
+        assert any("discarded unused" in warning for warning in result.structured_content["warnings"])
+        payload = service.calls[-1][1]
+        assert payload.get("lat") not in ("31n13", "31.22", "31.23") and payload.get("lon") not in ("121e28", "121.47")
+    assert len(service.calls) == 3
 
 
 def test_birth_chart_coordinates_are_rounded_before_the_engine_sees_them(server):

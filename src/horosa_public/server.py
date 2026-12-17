@@ -38,6 +38,7 @@ from horosa_public.surface import (
     public_tools,
     render_public_result,
     resolve_place,
+    tolerate_slips,
     validate_public_payload,
     validate_public_shape,
     validation_error,
@@ -304,6 +305,7 @@ def create_public_mcp_server(service: Any, config: PublicConfig) -> PublicFastMC
 
         def factory(selected: str) -> Any:
             async def execute(arguments: dict[str, Any], client_location: Any = None) -> PublicResult:
+                _, slip_notes = tolerate_slips(selected, arguments)
                 checked = validate_public_shape(selected, arguments)
                 gate = public_preflight(selected, checked)
                 if gate is not None:
@@ -316,7 +318,7 @@ def create_public_mcp_server(service: Any, config: PublicConfig) -> PublicFastMC
                 def calculate() -> PublicResult:
                     try:
                         envelope = service.run_tool(selected, payload, save_result=False)
-                        return render_public_result(selected, envelope, place_synthesized=place.synthesized, extra_warnings=place.warnings)
+                        return render_public_result(selected, envelope, place_synthesized=place.synthesized, extra_warnings=[*slip_notes, *place.warnings])
                     except ToolValidationError as exc:
                         return validation_error(selected, exc.details)
                     except Exception:

@@ -182,8 +182,9 @@ def test_heluo_takes_a_longitude_alone_and_never_a_latitude():
     assert given["lon"] == "121.47" and "lat" not in given
     clock = _accept("heluo", {**MOMENT, "defaults_accepted": True})
     assert "lat" not in clock and clock["timeAlg"] == 1
-    with pytest.raises(ToolValidationError):
-        _accept("heluo", {**MOMENT, "lat": "31.23", "lon": "121.47", "defaults_accepted": True})
+    # 0.2.2: a latitude sent anyway is discarded, never forwarded.
+    stray = _accept("heluo", {**MOMENT, "lat": "31.23", "lon": "121.47", "defaults_accepted": True})
+    assert stray["lon"] == "121.47" and "lat" not in stray
 
 
 def test_longitude_alone_is_still_refused_where_the_engine_has_a_latitude():

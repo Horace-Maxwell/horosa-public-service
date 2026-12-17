@@ -36,8 +36,8 @@ def test_unknown_place_name_is_not_a_tool_error(public_server):
 
 
 @pytest.mark.parametrize("label, tool_id, arguments", [
-    ("wrong format", "xiaoliuren", {"nums": "3,5,7", "defaults_accepted": True}),
-    ("undeclared key", "tarot", {**MOMENT, "lat": "31.23", "lon": "121.47", "defaults_accepted": True}),
+    ("wrong format", "xiaoliuren", {"nums": "three, five, seven", "defaults_accepted": True}),
+    ("undeclared key", "tarot", {**MOMENT, "secret_parameter": "x", "defaults_accepted": True}),
 ])
 def test_malformed_calls_stay_tool_errors(public_server, label, tool_id, arguments):
     server, _, _ = public_server

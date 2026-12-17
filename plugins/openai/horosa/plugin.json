@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "horosa",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Chart casting and traditional divination computed by the Horosa engines: Western astrology, BaZi, Zi Wei Dou Shu, Qi Men Dun Jia, Da Liu Ren, Jinkou Jue, Taiyi, Heluo Lishu, Liu Yao, Lingqi Jing, tarot and Chinese calendar tools.",
   "author": {
     "name": "Hongxu Dong",
@@ -111,7 +111,7 @@
         "commerce_description": "This plugin does not sell products or process payments."
       },
       "publication": {
-        "release_notes": "Horosa 星阙 0.2.1: four more techniques (Jinkou Jue, Taiyi Shenshu, Heluo Lishu and the Lingqi Jing oracle) and an offline place lookup that gives a city's coordinates and the timezone offset in force on the date. Horary charts now take the city where you ask (they used to depend on a location the client never sent). Tools with nothing to confirm run straight away, the confirmation request lists every setting with its default so the assistant asks once, and requests for missing information are no longer reported as tool errors. Results are returned as readable text, and tool descriptions say when to use each tool. Engines updated to Horosa Skill 0.55.0. Now 27 calculation tools, one place lookup and one settings-guidance tool.",
+        "release_notes": "Horosa 星阙 0.2.2: four more techniques (Jinkou Jue, Taiyi Shenshu, Heluo Lishu and the Lingqi Jing oracle) and an offline place lookup that gives a city's coordinates and the timezone offset in force on the date. Horary charts now take the city where you ask (they used to depend on a location the client never sent). Tools with nothing to confirm run straight away, the confirmation request lists every setting with its default so the assistant asks once, requests for missing information are no longer reported as tool errors, and common input slips (numbers sent as text, the other spelling of the question field, coordinates sent to a tool that takes no place) no longer fail the call. Results are returned as readable text, and tool descriptions say when to use each tool. Engines updated to Horosa Skill 0.55.0. Now 27 calculation tools, one place lookup and one settings-guidance tool.",
         "countries": []
       }
     }

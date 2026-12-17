@@ -39,7 +39,7 @@ call huangli '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"ho
 call qimen-noplace '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"horosa_cn_qimen","arguments":{"date":"2026-10-04","time":"09:30:00","zone":"+08:00","defaults_accepted":true}}}'
 call bazi-place '{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"horosa_cn_bazi_birth","arguments":{"date":"1990-06-15","time":"08:30:00","zone":"+08:00","lat":"31n13","lon":"121e28","gender":1,"defaults_accepted":true}}}'
 call horary-noplace '{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"horosa_chart_horary","arguments":{"date":"2026-10-04","time":"09:30:00","zone":"+08:00","defaults_accepted":true}}}'
-call tarot-withplace-rejected '{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"horosa_cn_tarot","arguments":{"date":"2026-10-04","time":"09:30:00","zone":"+08:00","lat":"31n13","lon":"121e28","defaults_accepted":true}}}'
+call tarot-withplace '{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"horosa_cn_tarot","arguments":{"date":"2026-10-04","time":"09:30:00","zone":"+08:00","lat":"31n13","lon":"121e28","defaults_accepted":true}}}'
 # 0.2.0: offline place lookup (Node + city library in the image), the settings gate only where there is something to confirm, four techniques.
 call place '{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"horosa_place_search","arguments":{"query":"上海","date":"1990-06-15"}}}'
 call place-unknown '{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"horosa_place_search","arguments":{"query":"Qzxwvplonk"}}}'
@@ -48,6 +48,9 @@ call chart-noflag '{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"nam
 call jinkou '{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"horosa_cn_jinkou","arguments":{"date":"2026-10-04","time":"09:30:00","zone":"+08:00","lat":"31.23","lon":"121.47","defaults_accepted":true}}}'
 call taiyi '{"jsonrpc":"2.0","id":13,"method":"tools/call","params":{"name":"horosa_cn_taiyi","arguments":{"date":"2026-10-04","time":"09:30:00","zone":"+08:00","defaults_accepted":true}}}'
 call lingqi '{"jsonrpc":"2.0","id":14,"method":"tools/call","params":{"name":"horosa_cn_lingqi","arguments":{"date":"2026-10-04","time":"09:30:00","zone":"+08:00","question":"这次搬家顺利吗"}}}'
+call tarot-undeclared '{"jsonrpc":"2.0","id":17,"method":"tools/call","params":{"name":"horosa_cn_tarot","arguments":{"date":"2026-10-04","time":"09:30:00","zone":"+08:00","secret_parameter":"x","defaults_accepted":true}}}'
+call xlr-textnums '{"jsonrpc":"2.0","id":18,"method":"tools/call","params":{"name":"horosa_cn_xiaoliuren","arguments":{"nums":"3,5,7","defaults_accepted":true}}}'
+call horary-question '{"jsonrpc":"2.0","id":19,"method":"tools/call","params":{"name":"horosa_chart_horary","arguments":{"date":"2026-10-04","time":"09:30:00","zone":"+08:00","lat":"39.90","lon":"116.41","question":"Will the move go well?","defaults_accepted":true}}}'
 call horary-city '{"jsonrpc":"2.0","id":16,"method":"tools/call","params":{"name":"horosa_chart_horary","arguments":{"date":"2026-10-04","time":"09:30:00","zone":"+08:00","lat":"39.90","lon":"116.41","questionText":"Will the move go well?","defaults_accepted":true}}}'
 call heluo '{"jsonrpc":"2.0","id":15,"method":"tools/call","params":{"name":"horosa_cn_heluo","arguments":{"date":"1990-06-15","time":"08:30:00","zone":"+08:00","lon":"121.47","gender":1,"defaults_accepted":true}}}'
 docker diff "${NAME}" > "${OUT}/diff-after.txt" 2>&1 || true
@@ -63,11 +66,12 @@ tools = json.load(open(out / "tools-list.json"))["result"]["tools"]
 noauth = all(t.get("annotations", {}).get("readOnlyHint") is True and t.get("_meta", {}).get("securitySchemes") == [{"type": "noauth"}] for t in tools)
 forbidden = ["trace_id", "group_id", "memory_ref", "run_id", "generated_at", "timestamp", "input_normalized", "artifact_path"]
 calls, leaked_total, failures = {}, 0, []
-NAMES = ("chart", "huangli", "qimen-noplace", "bazi-place", "horary-noplace", "tarot-withplace-rejected",
-         "place", "place-unknown", "huangli-noflag", "chart-noflag", "jinkou", "taiyi", "lingqi", "heluo", "horary-city")
+NAMES = ("chart", "huangli", "qimen-noplace", "bazi-place", "horary-noplace", "tarot-withplace",
+         "place", "place-unknown", "huangli-noflag", "chart-noflag", "jinkou", "taiyi", "lingqi", "heluo", "horary-city",
+         "tarot-undeclared", "xlr-textnums", "horary-question")
 # 0.2.1: replies that wait on the user are not MCP errors; malformed calls still are.
 ASKS = ("horary-noplace", "place-unknown", "chart-noflag")
-REJECTED = ("horary-noplace", "tarot-withplace-rejected", "place-unknown", "chart-noflag")
+REJECTED = ("horary-noplace", "tarot-undeclared", "place-unknown", "chart-noflag")
 for name in NAMES:
     result = json.load(open(out / f"{name}.json"))["result"]
     content = result["structuredContent"]
@@ -85,11 +89,14 @@ for name in NAMES:
         failures.append(f"{name}: ok={content['ok']}")
     if name in ASKS and result.get("isError"):
         failures.append(f"{name}: asks the user but isError=true")
-    if name == "tarot-withplace-rejected" and not result.get("isError"):
+    if name == "tarot-undeclared" and not result.get("isError"):
         failures.append(f"{name}: malformed call but isError=false")
+    # 0.2.2: coordinates sent to a no-place tool are discarded with a note, never forwarded.
+    if name == "tarot-withplace" and not any("discarded unused" in w for w in content.get("warnings") or []):
+        failures.append(f"{name}: no note that the coordinates were discarded")
     if content["ok"] and section_count == 0:
         failures.append(f"{name}: ok but no sections in the text content")
-expected_errors = {"horary-noplace": "public.location_unavailable", "tarot-withplace-rejected": "tool.public_invalid_payload",
+expected_errors = {"horary-noplace": "public.location_unavailable", "tarot-undeclared": "tool.public_invalid_payload",
                    "place-unknown": "place.not_found", "chart-noflag": "agent_guidance.required"}
 for name, code in expected_errors.items():
     if calls[name] != code:

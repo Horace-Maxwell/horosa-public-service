@@ -316,9 +316,58 @@ def _coerce_scalars(values: dict[str, Any], schema: dict[str, Any]) -> dict[str,
             coerced[key] = int(value.strip())
         elif declared == "object" and isinstance(value, dict):
             coerced[key] = _coerce_scalars(value, properties[key])
+        elif declared == "array" and properties[key].get("items", {}).get("type") == "integer":
+            coerced[key] = _integer_list(value)
         else:
             coerced[key] = value
     return coerced
+
+
+_LIST_SEPARATORS = re.compile(r"[\s,，、;；/]+")
+
+
+def _integer_list(value: Any) -> Any:
+    """0.2.2: number lists as models send them — "3,5,7", "3 5 7", "[3, 5, 7]", ["3", "5", "7"] — become [3, 5, 7].
+    Anything that is not plainly a list of whole numbers is left for the schema to reject."""
+    if isinstance(value, str):
+        tokens = [token for token in _LIST_SEPARATORS.split(value.strip().strip("[]（）()")) if token]
+        if not tokens or not all(_INTEGER_TEXT.match(token) for token in tokens):
+            return value
+        return [int(token) for token in tokens]
+    if isinstance(value, list):
+        return [int(item.strip()) if isinstance(item, str) and _INTEGER_TEXT.match(item.strip()) else item for item in value]
+    return value
+
+
+# 0.2.2: input slips seen in directory analytics that have one safe reading.
+_QUESTION_ALIASES = (("question", "questionText"), ("questionText", "question"))
+_STRAY_PLACE_KEYS = ("lat", "lon")
+
+
+def place_ignored_warning(keys: list[str]) -> str:
+    names = " / ".join(keys)
+    verb = "they were" if len(keys) > 1 else "it was"
+    return f"此工具不使用传入的 {names}，已丢弃、未参与计算。 / This tool does not use the {names} sent; {verb} discarded unused."
+
+
+def tolerate_slips(tool_id: str, payload: Any) -> tuple[Any, list[str]]:
+    """Rename the other spelling of the question field, and drop lat/lon on tools that take no place.
+
+    Dropping is the privacy-preserving reading: the coordinates never reach an engine. Every other undeclared key
+    is still refused by validate_public_shape."""
+    if not isinstance(payload, dict):
+        return payload, []
+    properties = public_input_schema(tool_id)["properties"]
+    fixed, notes = dict(payload), []
+    for given, declared in _QUESTION_ALIASES:
+        if given in fixed and given not in properties and declared in properties and declared not in fixed:
+            fixed[declared] = fixed.pop(given)
+    stray = [key for key in _STRAY_PLACE_KEYS if key in fixed and key not in properties]
+    if stray:
+        for key in stray:
+            fixed.pop(key)
+        notes.append(place_ignored_warning(stray))
+    return fixed, notes
 
 
 def validate_public_shape(tool_id: str, payload: Any) -> dict[str, Any]:
@@ -326,6 +375,7 @@ def validate_public_shape(tool_id: str, payload: Any) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise _invalid()
     _bounded_shape(payload)
+    payload, _ = tolerate_slips(tool_id, payload)
     schema = public_input_schema(tool_id)
     if set(payload) - set(schema["properties"]):
         raise _invalid()
