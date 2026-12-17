@@ -5,6 +5,7 @@ The public result must carry the replay recipe, and passing it back unchanged mu
 a Tarot record is "tr1-" plus 2688 hex digits (2692 characters), longer than every other public text field allows.
 Negative control: before 0.1.9 the public result had no cast field and seed was capped at 2048 characters,
 so a stateless client could neither see nor pass back the record; every assertion below fails on 0.1.8.
+0.1.11: the replay carries only the key in use; a null sibling key made a verbatim pass-back fail (0.1.9-0.1.10).
 """
 from __future__ import annotations
 
@@ -45,7 +46,9 @@ def test_tarot_result_carries_the_replay_and_passing_it_back_reaches_the_engine(
     assert not first.is_error and "seed" not in service.calls[-1][1]
     cast = first.structured_content["cast"]
     assert cast["method"] == "random" and cast["random"] is True and cast["replay"]["seed"] == RECORD
-    again = invoke(server, "tarot", {**MOMENT, **{k: v for k, v in cast["replay"].items() if v is not None}, "defaults_accepted": True})
+    # 0.1.11: exactly as received; the old test dropped null keys first and hid that the live replay was rejected.
+    assert cast["replay"] == {"seed": RECORD}
+    again = invoke(server, "tarot", {**MOMENT, **cast["replay"], "defaults_accepted": True})
     assert not again.is_error and service.calls[-1][1]["seed"] == RECORD
 
 
@@ -56,7 +59,8 @@ def test_sixyao_result_carries_the_lines_and_passing_them_back_reaches_the_engin
     assert not first.is_error and "lines" not in service.calls[-1][1] and "castMethod" not in service.calls[-1][1]
     cast = first.structured_content["cast"]
     assert cast["method"] == "yarrow" and cast["random"] is True and cast["replay"]["lines"] == LINES
-    again = invoke(server, "sixyao", {**MOMENT, "lines": cast["replay"]["lines"], "defaults_accepted": True})
+    assert cast["replay"] == {"lines": LINES}
+    again = invoke(server, "sixyao", {**MOMENT, **cast["replay"], "defaults_accepted": True})
     assert not again.is_error and service.calls[-1][1]["lines"] == LINES
 
 

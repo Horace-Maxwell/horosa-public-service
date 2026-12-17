@@ -453,6 +453,13 @@ class PublicReplay(_PublicModel):
     seed: str | None = None
     lines: list[PublicLine] | None = None
 
+    @model_serializer(mode="wrap")
+    def _only_given(self, handler: Any) -> dict[str, Any]:
+        # 0.1.11: clients are told to pass cast.replay back unchanged. A null key the tool does not declare
+        # (tarot "lines", Six-line "seed") made that request fail the undeclared-key check, 0.1.9 through 0.1.10.
+        data = handler(self)
+        return {key: value for key, value in data.items() if value is not None} if isinstance(data, dict) else data
+
 
 class PublicCast(_PublicModel):
     method: str

@@ -1,7 +1,7 @@
 {
   "schema": 2,
   "platform": "linux/amd64",
-  "verified_on": "2026-12-14",
+  "verified_on": "2026-12-17",
   "python_image": "python:3.12.15-slim-bookworm@sha256:9901e0a8d75037d8242ed43155cbcb2d1f61be1356383d8054afb59fd50e39c4",
   "python_image_source": "https://github.com/docker-library/python/tree/2a3b794c223ab067d122719541cdd54a068732a5/3.12/slim-bookworm",
   "python_build_image": "python:3.12.15-bookworm@sha256:a594f7e9df8a4c431265125b5f5d90cd1b81c8a8797fefee69d5b3544be11111",
@@ -64,7 +64,7 @@
   "minimum_docker_free_bytes": 12884901888,
   "startup_timeout_seconds": 240,
   "cache_policy": "The Java fallback keeps volatile process memory; attempted file writes fail on the empty root-owned read-only cache directory. No request cache is retained across process restart.",
-  "verification_note": "Built from horosa-skill v0.55.0 (wheel + runtime seed) with mcp 2.3.0 as horosa-public 0.1.10 (image f201fac1fcbf), linux/amd64 under Colima vz+Rosetta on an Apple M5 Max host; cold start to /healthz 22 s; 24 tools all noauth/readOnly, tools/list byte-identical to the live 0.1.9; PIDs 134 after the acceptance calls; docker diff 0. Results now carry readable section text in content and a structured copy without section bodies: the natal chart returns all 20 sections in 55649 bytes (0.1.9: 10 sections, truncated at the 64 KiB cap). Run with --pids-limit 1024: the Java backend's three fixed 64-thread pools plus Tomcat, JVM and Python need ~280-300 tasks at steady state, and 256 filled in production on 2026-11-14. /healthz answers 503 ok:false at 90% of pids.max. Evidence: notes-local/build/acceptance-20261214T224241Z. Not a native x86_64 host measurement.",
+  "verification_note": "Built from horosa-skill v0.55.0 (wheel + runtime seed) with mcp 2.3.0 as horosa-public 0.1.11 (image 909cff599f75), linux/amd64 under Colima vz+Rosetta on an Apple M5 Max host; cold start to /healthz 30 s; 24 tools all noauth/readOnly, tools/list byte-identical to the live 0.1.10; PIDs 134 after the acceptance calls; docker diff 0. cast.replay now carries only the key in use: passing it back verbatim was accepted for tarot and Six-line (yarrow, coins) and reproduced the same cards and lines. Run with --pids-limit 1024: the Java backend's three fixed 64-thread pools plus Tomcat, JVM and Python need ~280-300 tasks at steady state, and 256 filled in production on 2026-11-14. /healthz answers 503 ok:false at 90% of pids.max. Evidence: notes-local/build/acceptance-20261217T200748Z. Not a native x86_64 host measurement.",
   "skill": {
     "version": "0.55.0",
     "wheel": {
