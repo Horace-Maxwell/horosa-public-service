@@ -138,7 +138,7 @@ def test_unknown_place_asks_the_user_and_never_echoes_the_query(public_server):
     service.place_search = lambda payload: {"resolved": False, "date": "2026-12-17", "candidates": [], "suggestions": []}
     result = _search(server, {"query": "Xyzzyville"})
     error = result.structured_content["error"]
-    assert result.is_error and error["code"] == "place.not_found" and error["agent_recovery"]["must_ask_user"]
+    assert not result.is_error and error["code"] == "place.not_found" and error["agent_recovery"]["must_ask_user"]
     assert "Xyzzyville" not in json.dumps(result.structured_content) + result.content[0].text
 
 

@@ -88,7 +88,8 @@ def test_recorded_natal_chart_fits_without_truncation():
 def test_errors_and_guidance_are_readable_too(public_server):
     server, _ = public_server
     missing = call(server, "chart", {"defaults_accepted": True})
-    assert missing.is_error and "未完成 / Not completed (tool.public_invalid_payload)" in missing.content[0].text
+    # 0.2.1: missing information is a question for the user, not a tool error.
+    assert not missing.is_error and "未完成 / Not completed (tool.public_invalid_payload)" in missing.content[0].text
     guidance = asyncio.run(server.call_tool("horosa_agent_guidance", {"tool_name": "horosa_cn_bazi_birth"}))
     assert "horosa_cn_bazi_birth settings:" in guidance.content[0].text and "- date (required):" in guidance.content[0].text
 

@@ -140,7 +140,7 @@
       "id": "horary",
       "name": "horosa_chart_horary",
       "title": "Horary chart / 卜卦占星",
-      "description": "Calculate a horary chart for an explicit question time. It takes no place input: it uses the coarse location the client provides, and returns an error without calculating when no location is available. Use this when the user asks one specific question to be judged by the chart of the moment it is asked.",
+      "description": "Calculate a horary chart for an explicit question time and the city where the question is asked. Give that city's lat and lon (look the name up with horosa_place_search); without them the client's coarse location is used when shared, otherwise the tool asks for the city and calculates nothing. Use this when the user asks one specific question to be judged by the chart of the moment it is asked.",
       "field_groups": [
         "moment",
         "gate"
@@ -160,15 +160,22 @@
         "questionText"
       ],
       "required": [],
-      "place": "client",
+      "place": "user_optional",
       "place_fallback": "required",
       "descriptions": {
-        "school": "Horary school, which sets the house and term systems. Defaults to classical."
+        "school": "Horary school, which sets the house and term systems. Defaults to classical.",
+        "lat": "Latitude of the city where the user asks the question, city-level, from horosa_place_search. Omit only when the client shares its location; never a precise or device location.",
+        "lon": "Longitude of the city where the user asks the question, city-level, from horosa_place_search. Omit only when the client shares its location; never a precise or device location."
       },
       "confirm": {
         "category": "general",
         "school": "classical"
-      }
+      },
+      "client_hint": true,
+      "optional_fields": [
+        "lat",
+        "lon"
+      ]
     },
     {
       "id": "election",
@@ -1299,7 +1306,7 @@
   ],
   "place_policies": {
     "user": "Birthplace or specified event place supplied by the user at city-level precision; coordinates are rounded to 0.01°.",
-    "user_optional": "Birthplace (or place of the question when `client_hint` is true) is optional and only affects true solar time; when omitted the calculation uses clock time. A birthplace is never taken from the client's location hint.",
+    "user_optional": "Birthplace (or place of the question when `client_hint` is true) is optional; when omitted the client's coarse location hint is used if `client_hint` is true, otherwise the fallback applies (clock time, or for horary `required`). A birthplace is never taken from the client's location hint.",
     "client": "No place input. The client's coarse location hint (_meta openai/userLocation) is used when present.",
     "none": "No place is used by the calculation."
   },
@@ -1319,6 +1326,6 @@
   "place_lookup": {
     "name": "horosa_place_search",
     "title": "Place lookup / 地名查询",
-    "description": "Look up a place name (Chinese, pinyin or English) in Horosa's offline city library and return city-level coordinates and the UTC offset in force on the given date, including daylight saving and historical changes. Use this before any calculation that needs a birthplace or event place, instead of guessing coordinates or offsets. It never uses the user's current location. If the result is ambiguous or not found, ask the user."
+    "description": "Look up a place name (Chinese, pinyin or English) in Horosa's offline city library and return city-level coordinates and the UTC offset in force on the given date, including daylight saving and historical changes. Use this before any calculation that needs a birthplace, event place or, for horary, the city where the question is asked, instead of guessing coordinates or offsets. It looks up only the name the user gives; it never reads a device location. If the result is ambiguous or not found, ask the user."
   }
 }

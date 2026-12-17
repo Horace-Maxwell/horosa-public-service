@@ -48,6 +48,7 @@ call chart-noflag '{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"nam
 call jinkou '{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"horosa_cn_jinkou","arguments":{"date":"2026-10-04","time":"09:30:00","zone":"+08:00","lat":"31.23","lon":"121.47","defaults_accepted":true}}}'
 call taiyi '{"jsonrpc":"2.0","id":13,"method":"tools/call","params":{"name":"horosa_cn_taiyi","arguments":{"date":"2026-10-04","time":"09:30:00","zone":"+08:00","defaults_accepted":true}}}'
 call lingqi '{"jsonrpc":"2.0","id":14,"method":"tools/call","params":{"name":"horosa_cn_lingqi","arguments":{"date":"2026-10-04","time":"09:30:00","zone":"+08:00","question":"这次搬家顺利吗"}}}'
+call horary-city '{"jsonrpc":"2.0","id":16,"method":"tools/call","params":{"name":"horosa_chart_horary","arguments":{"date":"2026-10-04","time":"09:30:00","zone":"+08:00","lat":"39.90","lon":"116.41","questionText":"Will the move go well?","defaults_accepted":true}}}'
 call heluo '{"jsonrpc":"2.0","id":15,"method":"tools/call","params":{"name":"horosa_cn_heluo","arguments":{"date":"1990-06-15","time":"08:30:00","zone":"+08:00","lon":"121.47","gender":1,"defaults_accepted":true}}}'
 docker diff "${NAME}" > "${OUT}/diff-after.txt" 2>&1 || true
 STATS="$(docker stats --no-stream --format '{{.MemUsage}}|{{.PIDs}}' "${NAME}")"
@@ -63,7 +64,9 @@ noauth = all(t.get("annotations", {}).get("readOnlyHint") is True and t.get("_me
 forbidden = ["trace_id", "group_id", "memory_ref", "run_id", "generated_at", "timestamp", "input_normalized", "artifact_path"]
 calls, leaked_total, failures = {}, 0, []
 NAMES = ("chart", "huangli", "qimen-noplace", "bazi-place", "horary-noplace", "tarot-withplace-rejected",
-         "place", "place-unknown", "huangli-noflag", "chart-noflag", "jinkou", "taiyi", "lingqi", "heluo")
+         "place", "place-unknown", "huangli-noflag", "chart-noflag", "jinkou", "taiyi", "lingqi", "heluo", "horary-city")
+# 0.2.1: replies that wait on the user are not MCP errors; malformed calls still are.
+ASKS = ("horary-noplace", "place-unknown", "chart-noflag")
 REJECTED = ("horary-noplace", "tarot-withplace-rejected", "place-unknown", "chart-noflag")
 for name in NAMES:
     result = json.load(open(out / f"{name}.json"))["result"]
@@ -80,6 +83,10 @@ for name in NAMES:
     expected_ok = name not in REJECTED
     if content["ok"] is not expected_ok:
         failures.append(f"{name}: ok={content['ok']}")
+    if name in ASKS and result.get("isError"):
+        failures.append(f"{name}: asks the user but isError=true")
+    if name == "tarot-withplace-rejected" and not result.get("isError"):
+        failures.append(f"{name}: malformed call but isError=false")
     if content["ok"] and section_count == 0:
         failures.append(f"{name}: ok but no sections in the text content")
 expected_errors = {"horary-noplace": "public.location_unavailable", "tarot-withplace-rejected": "tool.public_invalid_payload",

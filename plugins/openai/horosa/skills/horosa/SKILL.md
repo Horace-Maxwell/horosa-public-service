@@ -14,7 +14,7 @@ calculation, and explain the returned sections. These outputs are cultural and e
 ### Western astrology
 - `horosa_astro_chart` — Western natal chart / 西洋本命盘 — birthplace or event place (city level) required
 - `horosa_astro_relative` — Relationship charts / 合盘 — birthplace or event place (city level) required
-- `horosa_chart_horary` — Horary chart / 卜卦占星 — no place input (cast for here and now)
+- `horosa_chart_horary` — Horary chart / 卜卦占星 — city where the question is asked (from `horosa_place_search`); otherwise the client's location if shared
 - `horosa_chart_election` — Electional chart / 择时单盘 — birthplace or event place (city level) required
 - `horosa_predict_solarreturn` — Solar return / 太阳返照 — birthplace or event place (city level) required
 - `horosa_predict_lunarreturn` — Lunar return / 月亮返照 — birthplace or event place (city level) required
@@ -58,7 +58,9 @@ its `tool_name`) and runs nothing.
   that name and the birth or event date, then pass its `lat`, `lon` and `zone` unchanged. If it lists several
   candidates, ask the user which one; if it finds nothing, ask for a more specific name. Do not guess coordinates.
   Never ask for a street address or GPS reading, and never substitute the user's current location for a birthplace.
-- Charts cast for the present moment (Qi Men, Liu Yao, Xiao Liu Ren, lunar date, horary) take **no place input**.
+- Horary needs the **city where the user is as they ask**. Ask for the city name only, look it up with
+  `horosa_place_search`, and pass its `lat` and `lon`. Never ask for an address or a device location.
+- Charts cast for the present moment (Qi Men, Liu Yao, Xiao Liu Ren, lunar date) take **no place input**.
   When the client provides a coarse location hint the server uses it; otherwise the server computes with clock time
   and says so in `warnings`. Do not invent coordinates to work around this.
 - Tarot, Liu Yao and Lingqi Jing casts are truly random unless the user gives a seed or lines. To reopen the same draw later,

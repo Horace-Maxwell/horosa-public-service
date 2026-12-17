@@ -172,7 +172,7 @@ def test_missing_confirmation_cannot_be_disabled_and_note_is_optional(public_ser
 def test_confirmed_missing_required_fields_is_schema_conformant_safe_error(public_server):
     server, _, _ = public_server
     result = invoke(server, arguments={"defaults_accepted": True})
-    assert result.is_error
+    assert not result.is_error and result.structured_content["ok"] is False   # 0.2.1: asks the user, not a failure
     assert set(result.structured_content["error"]["agent_recovery"]["fields"]) >= {"date", "time"}
 
 

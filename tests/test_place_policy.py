@@ -66,8 +66,8 @@ def test_place_policies_partition_the_tools():
     for tool_id, item in public_tools().items():
         by_policy.setdefault(item["place"], set()).add(tool_id)
     assert by_policy["none"] == {"tarot", "huangli", "lingqi"}
-    assert by_policy["client"] == {"qimen", "sixyao", "xiaoliuren", "nongli_time", "horary"}
-    assert by_policy["user_optional"] == {"bazi_birth", "ziwei_birth", "liureng_gods", "jinkou", "taiyi", "heluo"}
+    assert by_policy["client"] == {"qimen", "sixyao", "xiaoliuren", "nongli_time"}
+    assert by_policy["user_optional"] == {"bazi_birth", "ziwei_birth", "liureng_gods", "jinkou", "taiyi", "heluo", "horary"}
     assert by_policy["user"] == {"chart", "relative", "india_chart", "guolao_chart", "election", "solarreturn", "lunarreturn",
                                  "profection", "firdaria", "prog", "solararc", "ephemeris", "jieqi_year"}
 
@@ -178,12 +178,15 @@ def test_here_and_now_tools_use_the_client_hint_or_clock_time():
     assert malformed.synthesized and malformed.injected["timeAlg"] == 1
 
 
-def test_horary_requires_the_client_hint():
+def test_horary_takes_the_users_city_then_the_hint_and_otherwise_asks():
+    # 0.2.1: ChatGPT sent no location hint on any of 46 horary calls (100% errors), so the city now comes from the user.
     result = resolve_place("horary", MOMENT)
     assert result.error is not None and result.error.error.code == "public.location_unavailable"
-    assert result.error.error.agent_recovery.must_ask_user is True
-    assert "coordinates" in result.error.error.agent_recovery.prompt_to_user
+    recovery = result.error.error.agent_recovery
+    assert recovery.must_ask_user is True and recovery.fields == ["lat", "lon"] and "horosa_place_search" in recovery.prompt_to_user
     assert resolve_place("horary", MOMENT, HINT).injected == {"lat": "31.23", "lon": "121.47"}
+    assert resolve_place("horary", {**MOMENT, "lat": "39.9042", "lon": "116.4074"}).injected == {"lat": "39.90", "lon": "116.41"}
+    assert resolve_place("horary", {**MOMENT, "lat": "39.90", "lon": "116.41"}, HINT).injected == {"lat": "39.90", "lon": "116.41"}
 
 
 def test_tarot_and_huangli_never_use_a_place():
@@ -229,8 +232,11 @@ def test_qimen_with_hint_uses_rounded_client_place(server):
 def test_horary_without_hint_is_a_safe_error_and_runs_nothing(server):
     srv, service = server
     result = call(server, "horary", {**MOMENT, "defaults_accepted": True})
-    assert result.is_error and result.structured_content["error"]["code"] == "public.location_unavailable"
+    # Asking for the city is not a tool error (0.2.1), but nothing runs.
+    assert not result.is_error and result.structured_content["error"]["code"] == "public.location_unavailable"
     assert not service.calls
+    assert not call(server, "horary", {**MOMENT, "lat": "39.90", "lon": "116.41", "defaults_accepted": True}).is_error
+    assert service.calls[-1][1]["lat"] == "39.90"
     assert not call(server, "horary", {**MOMENT, "defaults_accepted": True}, hint=HINT).is_error
 
 

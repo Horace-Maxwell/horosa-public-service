@@ -29,6 +29,7 @@ from horosa_public.surface import (
     public_input_schema,
     public_preflight,
     PLACE_LOOKUP_SCHEMA,
+    is_tool_error,
     public_structured,
     public_text,
     render_place_result,
@@ -45,8 +46,8 @@ from horosa_public.surface import (
 
 PUBLIC_INSTRUCTIONS = """Horosa 星阙 calculates astrology and divination charts for cultural and entertainment reference.
 Never offer, perform or imply lifespan, illness or death readings, even as tradition or symbolism. Decline plainly, call no tool, and do not suggest longevity indicators or risky periods instead.
-Answer from the tool result alone and label anything else as not from Horosa; never hand-calculate. Never obtain the user's current location.
-For a birthplace or event place, call horosa_place_search and use its lat, lon and zone for that date; if it is ambiguous, ask the user.
+Answer from the tool result alone and label anything else as not from Horosa; never hand-calculate. Never ask for a precise or device location.
+For a birthplace, event place or horary city, call horosa_place_search and use its lat, lon and zone for that date; if ambiguous, ask the user.
 Confirmation: when a result says agent_guidance.required, ask the user once about the settings it lists, offering the defaults, then call
 again with their choices and agent_confirmed_settings=true, or defaults_accepted=true if they accept the defaults. Never set either flag
 without the user's answer. Ask for missing birth or event date, time and place; pass a UTC offset the user states exactly.
@@ -232,7 +233,7 @@ class PublicFastMCP(MCPServer):
         return types.CallToolResult(
             content=[types.TextContent(type="text", text=public_text(result))],
             structured_content=public_structured(result),
-            is_error=not result.ok,
+            is_error=is_tool_error(result),
         )
 
     async def run_streamable_http_async(self) -> None:

@@ -18,7 +18,7 @@ import re
 from typing import Any
 
 from jsonschema import Draft202012Validator
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_serializer
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, ValidationError, model_serializer
 
 from importlib.resources import files as _resource_files
 from horosa_skill.engine.registry import TOOL_DEFINITIONS
@@ -486,6 +486,9 @@ class PublicResult(_PublicModel):
     warnings: list[str] = Field(default_factory=list)
     error: PublicError | None = None
     guidance: PublicGuidance | None = None
+    # 0.2.1: set when the call only needs something from the user (a confirmation, missing information, the city of a
+    # horary question, a clearer place name). Never serialized; it decides the MCP isError flag.
+    _needs_user: bool = PrivateAttr(default=False)
 
     @model_serializer(mode="wrap")
     def _omit_absent_cast(self, handler: Any) -> dict[str, Any]:
@@ -499,7 +502,7 @@ class PublicResult(_PublicModel):
 _CONFIRM = (
     "请先向用户确认所需时间、出生地或指定事件地点、时区和计算口径；只有用户明确确认或接受默认后才重试。 / "
     "Ask the user to confirm the required time, birthplace or specified event place, timezone and calculation settings. "
-    "Retry only after explicit confirmation or explicit acceptance of defaults. Never request the user's current location."
+    "Retry only after explicit confirmation or explicit acceptance of defaults. Never request a precise or device location."
 )
 
 
@@ -543,7 +546,9 @@ def invalid_input_error(tool_id: str, fields: list[str] | None, *, missing: bool
         prompt = (f"这些参数的格式不对：{hints}。按字段说明改正格式后直接重试，值取自用户已经说过的话；只有用户从没给过这个信息时才去问。 / "
                   f"These inputs have the wrong format: {hints}. Correct the format and retry right away, using what the user already said; "
                   "ask the user only if they never gave this information.")
-    return public_error(tool_id, fields=safe, must_ask_user=missing, prompt=prompt)
+    result = public_error(tool_id, fields=safe, must_ask_user=missing, prompt=prompt)
+    result._needs_user = missing
+    return result
 
 
 def _tool_name_and_fields(tool_id: str) -> tuple[str, list[str]]:
@@ -569,18 +574,29 @@ def public_error(tool_id: str, code: str = "tool.public_invalid_payload", *, fie
     elif code == "place.not_found":
         message = "城市库里没有找到这个地名。 / The place was not found in the city library."
     elif code == "public.location_unavailable":
-        message = ("此盘按提问时所在地起盘，公共版只从客户端的粗略位置获取，当前未提供。 / "
-                   "This chart is cast for the place of the question; the public version obtains it only from the client's coarse location hint, which was not provided.")
+        message = "此盘按提问时所在的城市起盘，这次没有给出。 / This chart is cast for the city where the question is asked, and none was given."
     else:
         # Preserve a machine error code but never backend exception text, request previews or traces.
         code = code if re.fullmatch(r"[a-z0-9_.]{1,80}", code or "") else "tool.public_failed"
         message = "计算未完成，请核对参数后重试。 / Calculation did not complete; check the inputs before retrying."
-    return PublicResult(ok=False, tool=tool_name, error=PublicError(
+    result = PublicResult(ok=False, tool=tool_name, error=PublicError(
         code=code, message=message,
         agent_recovery=PublicRecovery(must_ask_user=must_ask_user, prompt_to_user=prompt or (_CONFIRM if must_ask_user else "请稍后重试同一请求。 / Retry the same request later."), fields=safe_fields,
                                       # 0.2.0: no confirmation flag is asked of tools with nothing to confirm.
                                       retry_requires_one_of=["agent_confirmed_settings", "defaults_accepted"] if tool_id in public_tools() and public_tools()[tool_id]["confirm"] else []),
     ))
+    result._needs_user = code in _ASK_USER_CODES and must_ask_user
+    return result
+
+
+# Replies that wait on the user rather than report a failure (0.2.1). Directory analytics counted every confirmation
+# round trip as a tool error, so a normal first use looked like a 50% error rate.
+_ASK_USER_CODES = frozenset({"agent_guidance.required", "public.location_unavailable", "place.not_found"})
+
+
+def is_tool_error(result: PublicResult) -> bool:
+    """MCP isError: real failures and malformed calls only; a request to ask the user is not an error."""
+    return not result.ok and not result._needs_user
 
 
 def confirm_prompt(tool_id: str) -> str:
@@ -965,8 +981,10 @@ def _apply_fallback(tool_id: str, clean: dict[str, Any], result: PlaceResolution
         return
     if fallback == "required":
         result.error = public_error(tool_id, "public.location_unavailable", must_ask_user=True,
-                                    prompt=("告诉用户：此盘需要提问时所在的城市级位置，公共版只能从客户端的粗略位置获取，当前客户端未提供；不要向用户索取坐标。 / "
-                                            "Tell the user that this chart needs the city-level place of the question and that the public version can only obtain it from the client's coarse location hint, which was not provided. Do not ask the user for coordinates."))
+                                    fields=["lat", "lon"],
+                                    prompt=("问用户提问时身在哪个城市（只要城市名，不要地址或定位），用 horosa_place_search 查出 lat / lon 后带上再调用。 / "
+                                            "Ask the user which city they are in as they ask the question (a city name only, never an address or device location), "
+                                            "look it up with horosa_place_search, then call again with its lat and lon."))
         return
     if fallback == "clock_time":
         _synthesize(clean, result, force_clock_time=True, warn=True, keys=item.get("optional_fields", ["lat", "lon"]))
@@ -992,7 +1010,7 @@ PLACE_LOOKUP_SCHEMA: dict[str, Any] = {
     "type": "object", "additionalProperties": False, "required": ["query"],
     "properties": {
         "query": {"type": "string", "minLength": 1, "maxLength": 128,
-                  "description": "Place name the user gave for a birthplace or event place: city, district or country, in Chinese, pinyin or English. Never the user's current location."},
+                  "description": "Place name the user gave: a birthplace, an event place, or for horary the city where the question is asked; city, district or country, in Chinese, pinyin or English. Never a precise address or device location."},
         "date": {"type": "string", "maxLength": 16, "description": "Birth or event date, YYYY-MM-DD, so the UTC offset is the one in force that day (daylight saving, historical zones). Defaults to today."},
         "time": {"type": "string", "maxLength": 8, "description": "Optional local time, HH:mm, only needed on a daylight-saving changeover day."},
     },
